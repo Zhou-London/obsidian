@@ -5,3 +5,9 @@
 .trash/
 .DS_Store
 Thumbs.db
+
+# Vault service runtime caches (keep .ops/bin, .ops/srs, roadmap.yaml/events & PNG assets versioned)
+.ops/**/__pycache__/
+.ops/**/*.pyc
+.ops/tmp/
+**/.roadmap/d2/

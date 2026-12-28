@@ -1,0 +1,602 @@
+{
+  "nodes": [
+    {
+      "id": "ba8cf74b4933af8b",
+      "type": "text",
+      "x": -420,
+      "y": 0,
+      "width": 840,
+      "height": 150,
+      "text": "# 从零入门交易 · 技能树白板\n**进度**：达标 `3/24`（目标 L2） · 可学 `4` · 待复习 `0` · 剩余约 `45.5h`\n\n[[00-Dashboard|🏠 知识库首页]] · [[30-Investing/从零入门交易/00-路线图总览|🗺️ 路线图总览]] · 🟢精通 🔵应用 🟡认知 🔷可学 🔴待复习 🟣豁免"
+    },
+    {
+      "id": "00b860f5a459a455",
+      "type": "group",
+      "x": -400,
+      "y": 240,
+      "width": 800,
+      "height": 1124,
+      "label": "S1 · 市场与交易基础（3/5 达标）",
+      "color": "5"
+    },
+    {
+      "id": "58e375e6a23d60c6",
+      "type": "file",
+      "file": "30-Investing/从零入门交易/notes/N01-交易本质与博弈结构.md",
+      "x": -160,
+      "y": 304,
+      "width": 320,
+      "height": 200,
+      "color": "5"
+    },
+    {
+      "id": "cdc3f7c4d4c5894a",
+      "type": "file",
+      "file": "30-Investing/从零入门交易/notes/N02-订单簿与撮合机制.md",
+      "x": -160,
+      "y": 576,
+      "width": 320,
+      "height": 200,
+      "color": "5"
+    },
+    {
+      "id": "de637aabc87a5882",
+      "type": "text",
+      "text": "**N03** · ▶ 可学 · 约 1.5h 🔥\n### 订单类型与执行滑点\n掌握市价单、限价单、止损单、止损限价单与 OCO；理解滑点与跳空不成交风险。",
+      "x": -352,
+      "y": 848,
+      "width": 320,
+      "height": 200,
+      "color": "#2563EB"
+    },
+    {
+      "id": "0c2742f510ce1e8c",
+      "type": "file",
+      "file": "30-Investing/从零入门交易/notes/N04-交易成本、保证金与杠杆.md",
+      "x": 32,
+      "y": 848,
+      "width": 320,
+      "height": 200,
+      "color": "5"
+    },
+    {
+      "id": "f3ad3d0fbaed253b",
+      "type": "text",
+      "text": "**N05** · 🔒 ○○○ · 约 1.5h 🔥\n### 多空方向与盈亏核算\n掌握做多/做空盈亏、已实现 vs 未实现盈亏、盯市制度（MtM）以及回本涨幅的非对称性。",
+      "x": -160,
+      "y": 1120,
+      "width": 320,
+      "height": 200
+    },
+    {
+      "id": "2ee278ccb7ccb5c0",
+      "type": "group",
+      "x": -592,
+      "y": 1484,
+      "width": 1184,
+      "height": 580,
+      "label": "S2 · 常见交易品种全景（0/5 达标）",
+      "color": "#2563EB"
+    },
+    {
+      "id": "a2eee4fa5ab05390",
+      "type": "text",
+      "text": "**N06** · ▶ 可学 · 约 2h\n### 股票与指数 ETF\n理解股权现金流本质、估值与盈利驱动、个股特质风险与指数 ETF 分散/追踪误差。",
+      "x": -544,
+      "y": 1548,
+      "width": 320,
+      "height": 200,
+      "color": "#2563EB"
+    },
+    {
+      "id": "8e38baf9e2a15c75",
+      "type": "text",
+      "text": "**N07** · ▶ 可学 · 约 2h\n### 债券与利率常识\n理解债券价格与收益率反向关系、久期弹性、信用利差以及国债收益率的跨资产定价锚作用。",
+      "x": -160,
+      "y": 1548,
+      "width": 320,
+      "height": 200,
+      "color": "#2563EB"
+    },
+    {
+      "id": "604d9e67c542f251",
+      "type": "text",
+      "text": "**N09** · 🔒 ○○○ · 约 2.5h\n### 期货与永续合约\n掌握合约乘数、交割月、升贴水（Contango/Backwardation）、逐日盯市与加密永续资金费率。",
+      "x": 224,
+      "y": 1548,
+      "width": 320,
+      "height": 200
+    },
+    {
+      "id": "8da8716298eb9c62",
+      "type": "text",
+      "text": "**N08** · 🔒 ○○○ · 约 2h\n### 外汇与大宗商品\n理解货币对计价、利差与央行周期；掌握能源/金属/农产品受供需、库存与季节性驱动的特性。",
+      "x": -352,
+      "y": 1820,
+      "width": 320,
+      "height": 200
+    },
+    {
+      "id": "39f646a83c3dbfcb",
+      "type": "text",
+      "text": "**N10** · 🔒 ○○○ · 约 3h 🔥\n### 期权与非线性收益\n理解 Call/Put、行权价、到期日、内在/时间价值、隐含波动率（IV）直觉及买卖方风险不对称。",
+      "x": 32,
+      "y": 1820,
+      "width": 320,
+      "height": 200
+    },
+    {
+      "id": "d7c0d806f35597f6",
+      "type": "group",
+      "x": -400,
+      "y": 2184,
+      "width": 800,
+      "height": 852,
+      "label": "S3 · 市场分析框架（0/5 达标）",
+      "color": "#2563EB"
+    },
+    {
+      "id": "b5a27301a1b46df1",
+      "type": "text",
+      "text": "**N11** · ▶ 可学 · 约 1.5h\n### K线与市场结构\n读懂 OHLCV K线、多时间周期共振、高低点结构（趋势 vs 震荡）、支撑阻力与量价配合直觉。",
+      "x": -352,
+      "y": 2248,
+      "width": 320,
+      "height": 200,
+      "color": "#2563EB"
+    },
+    {
+      "id": "a04dac50fb9c993c",
+      "type": "text",
+      "text": "**N12** · 🔒 ○○○ · 约 2.5h\n### 基本面与宏观驱动\n建立盈利/现金流与估值的直觉；理解通胀、利率、增长与流动性的宏观象限及“预期差 Pricing-in”。",
+      "x": 32,
+      "y": 2248,
+      "width": 320,
+      "height": 200
+    },
+    {
+      "id": "6d1e478217f35d05",
+      "type": "text",
+      "text": "**N13** · 🔒 ○○○ · 约 2h\n### 常用技术指标与局限\n理解均线、RSI、MACD、布林带与 ATR 的计算本质（滞后平滑），警惕指标共振误区与参数过拟合。",
+      "x": -352,
+      "y": 2520,
+      "width": 320,
+      "height": 200
+    },
+    {
+      "id": "10df65b53956b36b",
+      "type": "text",
+      "text": "**N15** · 🔒 ○○○ · 约 1.5h\n### 事件驱动与市场情绪\n掌握财报/CPI/议息决议等事件窗口的波动特征，以及拥挤交易、止损踩踏与反向情绪信号直觉。",
+      "x": 32,
+      "y": 2520,
+      "width": 320,
+      "height": 200
+    },
+    {
+      "id": "70937feff4fa2182",
+      "type": "text",
+      "text": "**N14** · 🔒 ○○○ · 约 2h\n### 波动率与市场状态切换\n区分历史波动率（HV）与隐含波动率（IV）；识别低波趋势、高波震荡、危机飙升等市场 Regime。",
+      "x": -160,
+      "y": 2792,
+      "width": 320,
+      "height": 200
+    },
+    {
+      "id": "41654f9104cb0a9c",
+      "type": "group",
+      "x": -592,
+      "y": 3156,
+      "width": 1184,
+      "height": 852,
+      "label": "S4 · 常见交易策略图谱（0/5 达标）"
+    },
+    {
+      "id": "70ebfd8986fdf8bf",
+      "type": "text",
+      "text": "**N16** · 🔒 ○○○ · 约 2.5h\n### 趋势跟踪与突破策略\n拆解均线/海龟/通道突破逻辑；理解“低胜率 + 高盈亏比 + 截断亏损让利润奔跑”的数学结构。",
+      "x": -544,
+      "y": 3220,
+      "width": 320,
+      "height": 200
+    },
+    {
+      "id": "198be8339202f199",
+      "type": "text",
+      "text": "**N17** · 🔒 ○○○ · 约 2.5h\n### 均值回归与网格策略\n理解区间高抛低吸、布林带回归与网格交易；剖析“高胜率 + 低盈亏比 + 肥尾破位”的隐蔽风险。",
+      "x": -160,
+      "y": 3220,
+      "width": 320,
+      "height": 200
+    },
+    {
+      "id": "12bf2c320fa75bf4",
+      "type": "text",
+      "text": "**N18** · 🔒 ○○○ · 约 2h\n### 价值配置与宏观波段\n理解定投、股债再平衡、安全边际与长周期宏观配置，对比其与中短期交易的时间与精力权衡。",
+      "x": 224,
+      "y": 3220,
+      "width": 320,
+      "height": 200
+    },
+    {
+      "id": "9727cca065ff84c0",
+      "type": "text",
+      "text": "**N19** · 🔒 ○○○ · 约 2.5h 🔥\n### 套利、配对与对冲策略\n掌握期现基差套利、资金费率套利、配对交易及 Delta 对冲直觉，理解“无风险套利”背后的隐含风险。",
+      "x": -160,
+      "y": 3492,
+      "width": 320,
+      "height": 200
+    },
+    {
+      "id": "091660b513f8a0b2",
+      "type": "text",
+      "text": "**N20** · 🔒 ○○○ · 约 2h 🔥\n### 策略匹配与期望值框架\n用正期望公式 EV 与回撤/夏普/卡玛直觉统一衡量所有策略，建立“品种×周期×性格×市场状态”匹配表。",
+      "x": -160,
+      "y": 3764,
+      "width": 320,
+      "height": 200
+    },
+    {
+      "id": "179273620d337033",
+      "type": "group",
+      "x": -400,
+      "y": 4128,
+      "width": 800,
+      "height": 852,
+      "label": "S5 · 风控验证与实盘纪律（0/4 达标）"
+    },
+    {
+      "id": "9d8bd057fe327bff",
+      "type": "text",
+      "text": "**N21** · 🔒 ○○○ · 约 2.5h\n### 仓位管理与风险预算\n掌握固定风险百分比（1%-2%）、ATR 波动率定仓、凯利公式/半凯利直觉与组合相关性风险控制。",
+      "x": -352,
+      "y": 4192,
+      "width": 320,
+      "height": 200
+    },
+    {
+      "id": "d04152ca134795d8",
+      "type": "text",
+      "text": "**N22** · 🔒 ○○○ · 约 2.5h 🔥\n### 策略回测与常见陷阱\n理解样本内外划分与滚动验证；识别未来函数、幸存者偏差、过拟合、数据窥探及成本漏算。",
+      "x": 32,
+      "y": 4192,
+      "width": 320,
+      "height": 200
+    },
+    {
+      "id": "d6318ebd9e87527e",
+      "type": "text",
+      "text": "**N23** · 🔒 ○○○ · 约 2h\n### 交易心理与复盘日志\n识别损失厌恶、处置效应、报复性交易与确认偏误；建立区分“决策质量 vs 单笔运气”的日志体系。",
+      "x": -160,
+      "y": 4464,
+      "width": 320,
+      "height": 200
+    },
+    {
+      "id": "94eaa9e9bcc2e303",
+      "type": "text",
+      "text": "**N24** · 🔒 ○○○ · 约 3h 🔥\n### 综合实战：模拟盘与交易系统\n串联前面所有模块，写出 1 页可执行的交易系统说明书，并明确模拟盘→小额实盘升级门禁。",
+      "x": -160,
+      "y": 4736,
+      "width": 320,
+      "height": 200
+    }
+  ],
+  "edges": [
+    {
+      "id": "9c8428b5a2f2ffee",
+      "fromNode": "58e375e6a23d60c6",
+      "fromSide": "bottom",
+      "toNode": "cdc3f7c4d4c5894a",
+      "toSide": "top",
+      "label": "L1"
+    },
+    {
+      "id": "505831043be199e5",
+      "fromNode": "cdc3f7c4d4c5894a",
+      "fromSide": "bottom",
+      "toNode": "de637aabc87a5882",
+      "toSide": "top"
+    },
+    {
+      "id": "b2473aa5f53f4c5e",
+      "fromNode": "cdc3f7c4d4c5894a",
+      "fromSide": "bottom",
+      "toNode": "0c2742f510ce1e8c",
+      "toSide": "top",
+      "label": "L1"
+    },
+    {
+      "id": "a30421614e7b5353",
+      "fromNode": "de637aabc87a5882",
+      "fromSide": "bottom",
+      "toNode": "f3ad3d0fbaed253b",
+      "toSide": "top",
+      "label": "L1"
+    },
+    {
+      "id": "a7355f6bb83f054e",
+      "fromNode": "0c2742f510ce1e8c",
+      "fromSide": "bottom",
+      "toNode": "f3ad3d0fbaed253b",
+      "toSide": "top"
+    },
+    {
+      "id": "50348e84f54aca42",
+      "fromNode": "58e375e6a23d60c6",
+      "fromSide": "bottom",
+      "toNode": "a2eee4fa5ab05390",
+      "toSide": "top"
+    },
+    {
+      "id": "3a05b95c5d12c3be",
+      "fromNode": "0c2742f510ce1e8c",
+      "fromSide": "bottom",
+      "toNode": "a2eee4fa5ab05390",
+      "toSide": "top",
+      "label": "L1"
+    },
+    {
+      "id": "5836efd00b54acb9",
+      "fromNode": "58e375e6a23d60c6",
+      "fromSide": "bottom",
+      "toNode": "8e38baf9e2a15c75",
+      "toSide": "top",
+      "label": "L1"
+    },
+    {
+      "id": "a34cee83ea35c1fe",
+      "fromNode": "f3ad3d0fbaed253b",
+      "fromSide": "bottom",
+      "toNode": "8da8716298eb9c62",
+      "toSide": "top",
+      "label": "L1"
+    },
+    {
+      "id": "e113c290117349a5",
+      "fromNode": "8e38baf9e2a15c75",
+      "fromSide": "bottom",
+      "toNode": "8da8716298eb9c62",
+      "toSide": "top",
+      "label": "L1"
+    },
+    {
+      "id": "fd443019401e46ed",
+      "fromNode": "f3ad3d0fbaed253b",
+      "fromSide": "bottom",
+      "toNode": "604d9e67c542f251",
+      "toSide": "top"
+    },
+    {
+      "id": "5276f36dbf63abcc",
+      "fromNode": "f3ad3d0fbaed253b",
+      "fromSide": "bottom",
+      "toNode": "39f646a83c3dbfcb",
+      "toSide": "top"
+    },
+    {
+      "id": "bd59c5aadc47ca54",
+      "fromNode": "a2eee4fa5ab05390",
+      "fromSide": "bottom",
+      "toNode": "39f646a83c3dbfcb",
+      "toSide": "top",
+      "label": "L1"
+    },
+    {
+      "id": "5a206c0603d30fce",
+      "fromNode": "8e38baf9e2a15c75",
+      "fromSide": "bottom",
+      "toNode": "39f646a83c3dbfcb",
+      "toSide": "top",
+      "label": "参考",
+      "color": "#94A3B8"
+    },
+    {
+      "id": "3d8b4d82d61e8f15",
+      "fromNode": "cdc3f7c4d4c5894a",
+      "fromSide": "bottom",
+      "toNode": "b5a27301a1b46df1",
+      "toSide": "top",
+      "label": "L1"
+    },
+    {
+      "id": "0579e0b2b6a14d14",
+      "fromNode": "a2eee4fa5ab05390",
+      "fromSide": "bottom",
+      "toNode": "a04dac50fb9c993c",
+      "toSide": "top"
+    },
+    {
+      "id": "da8c6384c1903845",
+      "fromNode": "8e38baf9e2a15c75",
+      "fromSide": "bottom",
+      "toNode": "a04dac50fb9c993c",
+      "toSide": "top"
+    },
+    {
+      "id": "80221e9e0876f9ce",
+      "fromNode": "b5a27301a1b46df1",
+      "fromSide": "bottom",
+      "toNode": "6d1e478217f35d05",
+      "toSide": "top"
+    },
+    {
+      "id": "6330b380cc7b2221",
+      "fromNode": "6d1e478217f35d05",
+      "fromSide": "bottom",
+      "toNode": "70937feff4fa2182",
+      "toSide": "top",
+      "label": "L1"
+    },
+    {
+      "id": "0a6227cef9fd59b8",
+      "fromNode": "39f646a83c3dbfcb",
+      "fromSide": "bottom",
+      "toNode": "70937feff4fa2182",
+      "toSide": "top",
+      "label": "参考",
+      "color": "#94A3B8"
+    },
+    {
+      "id": "b82b01ee9bca080f",
+      "fromNode": "a04dac50fb9c993c",
+      "fromSide": "bottom",
+      "toNode": "10df65b53956b36b",
+      "toSide": "top",
+      "label": "L1"
+    },
+    {
+      "id": "76cc0126541c04fe",
+      "fromNode": "b5a27301a1b46df1",
+      "fromSide": "bottom",
+      "toNode": "10df65b53956b36b",
+      "toSide": "top",
+      "label": "L1"
+    },
+    {
+      "id": "cefb4745fe4d47c3",
+      "fromNode": "6d1e478217f35d05",
+      "fromSide": "bottom",
+      "toNode": "70ebfd8986fdf8bf",
+      "toSide": "top"
+    },
+    {
+      "id": "ebcdfc663e2ffdd9",
+      "fromNode": "70937feff4fa2182",
+      "fromSide": "bottom",
+      "toNode": "70ebfd8986fdf8bf",
+      "toSide": "top",
+      "label": "L1"
+    },
+    {
+      "id": "6db287a603c8f9bc",
+      "fromNode": "f3ad3d0fbaed253b",
+      "fromSide": "bottom",
+      "toNode": "70ebfd8986fdf8bf",
+      "toSide": "top"
+    },
+    {
+      "id": "26386372ca1930ef",
+      "fromNode": "6d1e478217f35d05",
+      "fromSide": "bottom",
+      "toNode": "198be8339202f199",
+      "toSide": "top"
+    },
+    {
+      "id": "20c28a4c6be98968",
+      "fromNode": "70937feff4fa2182",
+      "fromSide": "bottom",
+      "toNode": "198be8339202f199",
+      "toSide": "top"
+    },
+    {
+      "id": "1bd1facb75267477",
+      "fromNode": "a04dac50fb9c993c",
+      "fromSide": "bottom",
+      "toNode": "12bf2c320fa75bf4",
+      "toSide": "top"
+    },
+    {
+      "id": "492a3bdbe73a25a4",
+      "fromNode": "604d9e67c542f251",
+      "fromSide": "bottom",
+      "toNode": "9727cca065ff84c0",
+      "toSide": "top"
+    },
+    {
+      "id": "8f81e9634942039f",
+      "fromNode": "39f646a83c3dbfcb",
+      "fromSide": "bottom",
+      "toNode": "9727cca065ff84c0",
+      "toSide": "top",
+      "label": "L1"
+    },
+    {
+      "id": "89e5980cae45bc45",
+      "fromNode": "70ebfd8986fdf8bf",
+      "fromSide": "bottom",
+      "toNode": "091660b513f8a0b2",
+      "toSide": "top"
+    },
+    {
+      "id": "c506f3925a80d31f",
+      "fromNode": "198be8339202f199",
+      "fromSide": "bottom",
+      "toNode": "091660b513f8a0b2",
+      "toSide": "top"
+    },
+    {
+      "id": "b7c76d9e3c9f6735",
+      "fromNode": "12bf2c320fa75bf4",
+      "fromSide": "bottom",
+      "toNode": "091660b513f8a0b2",
+      "toSide": "top",
+      "label": "L1"
+    },
+    {
+      "id": "0b43d527def94db0",
+      "fromNode": "9727cca065ff84c0",
+      "fromSide": "bottom",
+      "toNode": "091660b513f8a0b2",
+      "toSide": "top",
+      "label": "L1"
+    },
+    {
+      "id": "de794930fc46eb39",
+      "fromNode": "f3ad3d0fbaed253b",
+      "fromSide": "bottom",
+      "toNode": "9d8bd057fe327bff",
+      "toSide": "top"
+    },
+    {
+      "id": "d39adf9b3c128966",
+      "fromNode": "70937feff4fa2182",
+      "fromSide": "bottom",
+      "toNode": "9d8bd057fe327bff",
+      "toSide": "top"
+    },
+    {
+      "id": "1104d4dd6d36fcb4",
+      "fromNode": "091660b513f8a0b2",
+      "fromSide": "bottom",
+      "toNode": "d04152ca134795d8",
+      "toSide": "top"
+    },
+    {
+      "id": "78370ccc8c6358d5",
+      "fromNode": "9d8bd057fe327bff",
+      "fromSide": "bottom",
+      "toNode": "d6318ebd9e87527e",
+      "toSide": "top",
+      "label": "L1"
+    },
+    {
+      "id": "21a167f947c25b4b",
+      "fromNode": "091660b513f8a0b2",
+      "fromSide": "bottom",
+      "toNode": "d6318ebd9e87527e",
+      "toSide": "top",
+      "label": "L1"
+    },
+    {
+      "id": "5ec65f297aea8afe",
+      "fromNode": "9d8bd057fe327bff",
+      "fromSide": "bottom",
+      "toNode": "94eaa9e9bcc2e303",
+      "toSide": "top"
+    },
+    {
+      "id": "be5b8f7ea3477f75",
+      "fromNode": "d04152ca134795d8",
+      "fromSide": "bottom",
+      "toNode": "94eaa9e9bcc2e303",
+      "toSide": "top"
+    },
+    {
+      "id": "3ac37b650c855d8e",
+      "fromNode": "d6318ebd9e87527e",
+      "fromSide": "bottom",
+      "toNode": "94eaa9e9bcc2e303",
+      "toSide": "top"
+    }
+  ]
+}

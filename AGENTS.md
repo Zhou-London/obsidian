@@ -1,0 +1,144 @@
+# Personal Knowledge OS — Obsidian + Agent 内置服务协议
+
+本仓库（`/home/Zhou/vault`）是用户的 **Agent-Native 个人知识库**：对外是纯 Markdown / PNG / Canvas 的 Obsidian Vault，对内在隐藏目录 `.ops/` 中内置了 **全局遗忘曲线（SRS）** 与 **系统学习路线图（Learn）** 等可扩展服务，供 Antigravity、Hermes 等所有 Agent 共同遵循。
+
+---
+
+## 核心分工与安全边界（必读）
+
+- **用户**：在电脑/手机 Obsidian 中打开 [[00-Dashboard|🏠 首页仪表盘]]、各主题的 `00-路线图总览.md` / `roadmap.canvas` 与任意知识笔记；可自由在正文中批注、整理、互建 `[[双链]]`；在任意笔记属性中勾选 `srs: true` 即可申请纳入全局遗忘曲线。
+- **Agent**：知识库服务控制面（规划师 / 教练 / 考官 / 记忆调度员）。
+  - 统一通过 `python3 .ops/bin/vaultctl.py ...` 读写状态，**禁止让用户手动维护 YAML 状态，也不要向用户倾倒原始 JSON**。
+  - **严格无损原则**：脚本仅同步笔记顶部的 YAML Frontmatter 与学习笔记底部的 `<!-- learnings:nav -->` 块，**严禁覆盖用户正文**。
+  - **禁止手改自动生成产物**：`00-Dashboard.md`、各主题的 `00-路线图总览.md`、`roadmap.canvas`、`assets/*.png`、`.roadmap/state.json` 均由 `vaultctl build` 确定性生成。
+  - **多端同步卫生**：本仓库通过 Git 与手机端同步；写操作前先确认 `git status`，仅在用户明确要求时执行 `git push`。
+
+---
+
+## 仓库目录结构
+
+```text
+/home/Zhou/vault/
+├── AGENTS.md                  # 本协议（全库 Agent 统一入口）
+├── README.md                  # Vault 说明与目录约定
+├── 00-Dashboard.md            # [自动生成] 全库首页：今日全局待复习 + 学习路线图 + 独立 SRS 卡片 + Inbox
+├── 00-Inbox/                  # 临时灵感、快速记录、待整理条目
+├── 10-Courses/                # 课程与学术笔记（可承载学习路线图）
+├── 20-Tech/                   # AI Agent、开发、运维与技术沉淀
+├── 30-Investing/              # 标的拆解、策略复盘、交易学习路线图等
+├── 40-Daily-Digest/           # 每日快报精选沉淀
+├── 50-项目规划/                # 项目方案与规划文档
+├── 99-Attachments/            # 通用附件
+├── 99-Templates/              # 笔记模板（不参与 SRS 扫描）
+└── .ops/                      # [隐藏目录] Obsidian 不可见，Git 轻量版本控制
+    ├── config.yaml            # 全局配置（每日复习上限、艾宾浩斯参数、已注册路线图）
+    ├── srs/
+    │   ├── items.yaml         # 显式纳管（Opt-in）的独立笔记 SRS 状态
+    │   └── events.jsonl       # 全库统一复习与验收审计日志
+    └── bin/
+        ├── vaultctl.py        # 唯一统一 CLI 入口（纯 Python + PyYAML，零重依赖）
+        ├── common.py          # 共享配置、Frontmatter 无损解析与遗忘曲线公式
+        ├── srs.py             # 全局遗忘曲线服务（聚合独立笔记 + 所有学习路线图）
+        ├── roadmap.py         # 系统学习路线图 DAG + D2 + Obsidian Canvas 服务
+        └── dashboard.py       # 00-Dashboard.md 全局仪表盘生成器
+```
+
+---
+
+## 服务一：全局遗忘曲线（SRS）
+
+### 1. Opt-in 显式纳管原则（严防复习雪崩）
+- **默认全库静默**：项目规划、索引目录、每日快报与 Inbox 不自动进入复习队列。
+- 仅两类条目进入全局复习调度：
+  1. **系统学习路线图内已验收的节点**（自动聚合，无需重复登记，状态仍归主题 `.roadmap/roadmap.yaml` 单一持有）。
+  2. **显式纳管的独立笔记**：通过 `vaultctl srs add <笔记路径>` 加入，或用户在 Obsidian 属性中将 `srs` 设为 `true`（下次 `vaultctl build` 自动纳管；改为 `false` 则自动暂停且保留历史）。
+- **主动回忆锚点**：纳管独立笔记时，尽量为其提炼 1–3 个 `prompts` 自测问题；复习时必须通过问答/案例/复述完成主动回忆检验，**禁止仅让用户“重读一遍”就标记完成**。
+
+### 2. 艾宾浩斯动态记忆模型
+- 保持率：`R(t) = exp(-t / S)`，目标保持率 `R_target = 0.85`
+- 下次复习间隔：`dt = max(1, round(-S * ln(R_target)))`（约 `0.1625 * S` 天）
+- 初始稳定性 `S0`：独立笔记默认 `12d`（~2 天后）；学习节点 `L1 -> 6d`、`L2 -> 18d`、`L3 -> 45d`
+- 复习质量三档更新：
+  - `solid`（流畅回忆/做出）：`S = S * 2.2`
+  - `shaky`（模糊/提示后想起）：`S = S * 1.2`
+  - `forgotten`（遗忘/答不出）：`S = max(6, S * 0.4)`
+- **全局防雪崩上限**：`daily_review_cap`（默认 5，配置于 `.ops/config.yaml`），全库跨主题统一按「保持率最低 → 影响力/优先级最高」排序，超额项自动顺延。
+
+---
+
+## 服务二：系统学习路线图（Learn）
+
+每个学习主题可在 Vault 内自由选址（新建独立目录或并入 `10-Courses/`、`20-Tech/`、`30-Investing/` 等已有目录），目录内部结构统一为：
+
+```text
+<主题目录>/
+├── 00-路线图总览.md           # [自动生成] 主题进度首页 + D2 总览/分阶段图 + 双链目录
+├── roadmap.canvas            # [自动生成] Obsidian 原生交互白板（已学节点为可预览文件卡）
+├── notes/                    # [活笔记源] 仅存放已学/在学节点的 Nxx-<标题>.md（严禁批量生成空占位文件）
+├── assets/                   # [自动生成] D2 编译后的 PNG（overview.png、roadmap.png、stages/*.png）
+└── .roadmap/                 # [隐藏目录] roadmap.yaml / events.jsonl / state.json / d2/
+```
+
+### 掌握度四级制与 DAG 规则
+- **L0 `unseen`（未习得 `○○○`）**
+- **L1 `familiar`（认知 `●○○`）**：能清晰解释定义、核心直觉与父节点关系
+- **L2 `proficient`（应用 `●●○`）**：能独立完成计算、推导、案例拆解或标准实操
+- **L3 `mastered`（精通 `●●●`）**：能分析边界条件、失效场景、反例追问或迁移应用
+- 特殊覆盖：`waived`（先验豁免，须写原因或快测记录）、`pruned`（按目标剪枝，不阻塞下游）。
+- 边类型：`hard`（实线，默认要求父节点达到 `min_level: 2` 才解锁子节点）、`soft`（虚线参考）。
+- **DAG 隐式复习红利**：子节点验收升至 `L2/L3` 时，自动给已习得的 `hard` 父节点增加 `1.15x` 稳定性。
+- **严禁放水**：绝不能因为用户说“懂了”就执行 `assess`，必须拿到真实作答并核对 `exit_criteria`。
+
+---
+
+## Agent 标准会话闭环
+
+1. **开场拉取全局简报**：
+   ```bash
+   python3 .ops/bin/vaultctl.py today
+   ```
+   简洁汇报今日计划（优先处理全局待复习卡片 + 推进学习主线，若有 Inbox 待整理或移动端新勾选 `srs: true` 的笔记一并提示）。
+2. **执行复习或新节点带学**：
+   - 独立笔记或学习节点复习后统一调用：
+     ```bash
+     python3 .ops/bin/vaultctl.py srs review <笔记路径或slug/node-id> --quality <solid|shaky|forgotten> --note "<简述>"
+     ```
+   - 学习新节点时仅依赖已达标父节点做类比；先用 `vaultctl learn note <slug> <node-id> --create` 沉淀知识卡片，通过验收后执行 `vaultctl learn assess`。
+3. **编译刷新全库视图**：
+   任何写入操作完成后，务必运行一次 `build` 刷新 D2 图、Canvas、笔记 Frontmatter 与全库 `00-Dashboard.md`：
+   ```bash
+   python3 .ops/bin/vaultctl.py build
+   ```
+   （`d2` 位于 `/home/Zhou/.local/bin/d2`，引擎会自动探测，也可用 `D2_BIN` 覆盖。）
+
+---
+
+## 常用 CLI 速查
+
+```bash
+# 全局日常入口
+python3 .ops/bin/vaultctl.py today [--date YYYY-MM-DD]
+python3 .ops/bin/vaultctl.py build [--topic <slug>] [--no-png] [--no-canvas]
+
+# 全局遗忘曲线（SRS）
+python3 .ops/bin/vaultctl.py srs list
+python3 .ops/bin/vaultctl.py srs scan [--apply]
+python3 .ops/bin/vaultctl.py srs add "<相对vault的笔记路径>" --prompt "<自测问题>" --priority 2
+python3 .ops/bin/vaultctl.py srs review "<笔记路径或slug/node-id>" --quality solid --note "..."
+python3 .ops/bin/vaultctl.py srs pause "<相对vault的笔记路径>"
+python3 .ops/bin/vaultctl.py srs resume "<相对vault的笔记路径>"
+python3 .ops/bin/vaultctl.py srs remove "<相对vault的笔记路径>"
+
+# 系统学习路线图（Learn）
+python3 .ops/bin/vaultctl.py learn list
+python3 .ops/bin/vaultctl.py learn init <slug> --title "<标题>" --goal "<目标>" --vault-dir "<相对vault路径>"
+python3 .ops/bin/vaultctl.py learn register <slug> "<相对vault路径>"
+python3 .ops/bin/vaultctl.py learn note <slug> <node-id> [--create]
+python3 .ops/bin/vaultctl.py learn validate <slug>
+python3 .ops/bin/vaultctl.py learn next <slug>
+python3 .ops/bin/vaultctl.py learn assess <slug> <node-id> --level 2 --evidence "notes/Nxx-标题.md"
+python3 .ops/bin/vaultctl.py learn review <slug> <node-id> --quality solid --note "..."
+python3 .ops/bin/vaultctl.py learn override <slug> <node-id> --state waived --waived-level 2 --reason "..."
+python3 .ops/bin/vaultctl.py learn build <slug>
+python3 .ops/bin/vaultctl.py learn focus <slug> <node-id>
+```

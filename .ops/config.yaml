@@ -1,0 +1,26 @@
+# 个人知识库服务总配置（由 .ops/bin/vaultctl.py 读取）
+schema_version: 1
+vault_name: 个人知识库
+
+srs:
+  # 全局统一防雪崩每日复习上限（同时覆盖所有学习路线图与独立纳管笔记）
+  daily_review_cap: 5
+  target_retention: 0.85
+  min_stability: 6.0
+  # 独立普通笔记首次纳管的默认初始稳定性（天）：12d -> 约 2 天后首轮复习
+  default_note_stability: 12.0
+  # 学习路线图各等级初始稳定性（天）
+  initial_stability:
+    1: 6.0
+    2: 18.0
+    3: 45.0
+  multipliers:
+    solid: 2.2
+    shaky: 1.2
+    forgotten: 0.4
+  implicit_bonus_multiplier: 1.15
+
+# 已注册的系统学习路线图（也可通过扫描 **/.roadmap/roadmap.yaml 自动发现）
+roadmaps:
+  trading-fundamentals:
+    path: 30-Investing/从零入门交易

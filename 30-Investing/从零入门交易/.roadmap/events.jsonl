@@ -1,0 +1,5 @@
+{"timestamp":"2026-12-27T00:20:00+00:00","type":"init","topic":"trading-fundamentals","title":"从零入门交易"}
+{"timestamp": "2026-12-27T00:34:17+00:00", "type": "assess", "node_id": "what-is-trading", "old_level": 0, "new_level": 2, "stability_days": 18.0, "next_review_at": "2026-12-30", "evidence": "notes/what-is-trading.md", "note": "区分投资/交易与风险溢价/价差/对手盘转移；独立判别财报短线与恐慌错价交易", "forced": false}
+{"timestamp": "2026-12-27T22:26:54+00:00", "type": "assess", "node_id": "order-book-mechanics", "old_level": 0, "new_level": 2, "stability_days": 18.0, "next_review_at": "2026-12-30", "evidence": "notes/order-book-mechanics.md", "note": "准确算出点差/中间价、五档吃单拆解与冲击成本基线，并答出逆向选择机制", "forced": false}
+{"timestamp": "2026-12-27T23:31:13+00:00", "type": "assess", "node_id": "trading-costs-leverage", "old_level": 0, "new_level": 2, "stability_days": 18.0, "next_review_at": "2026-12-30", "evidence": "notes/trading-costs-leverage.md", "note": "强平公式与逐仓风险隔离准确；引入bps锚点纠偏小数点换算后终检满分（20bp/100bp=20%）", "forced": false}
+{"timestamp": "2026-12-28T01:15:02+00:00", "type": "migrate", "from": "topics/trading-fundamentals", "to": "vault:30-Investing/从零入门交易"}

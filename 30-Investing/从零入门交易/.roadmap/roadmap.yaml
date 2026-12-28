@@ -1,0 +1,704 @@
+schema_version: 1
+topic: trading-fundamentals
+title: 从零入门交易
+goal: 建立清晰的交易市场底层认知，理解主流交易品种与策略图谱的收益/风险来源，并能独立完成一份可执行、带风控与回测意识的 1 页交易系统说明书（模拟盘闭环）。
+target_level: 2
+review:
+  target_retention: 0.85
+  daily_review_cap: 4
+  min_stability: 6.0
+  implicit_bonus_multiplier: 1.15
+  initial_stability:
+    1: 6.0
+    2: 18.0
+    3: 45.0
+  multipliers:
+    solid: 2.2
+    shaky: 1.2
+    forgotten: 0.4
+stages:
+- id: s1-foundations
+  code: S1
+  title: 市场与交易基础
+- id: s2-instruments
+  code: S2
+  title: 常见交易品种全景
+- id: s3-analysis
+  code: S3
+  title: 市场分析框架
+- id: s4-strategies
+  code: S4
+  title: 常见交易策略图谱
+- id: s5-risk-execution
+  code: S5
+  title: 风控验证与实盘纪律
+goal_nodes:
+- paper-to-live-plan
+nodes:
+- id: what-is-trading
+  code: N01
+  stage: s1-foundations
+  title: 交易本质与博弈结构
+  est_hours: 1.5
+  summary: 区分投资、交易与投机；理解一级/二级市场、正和价值增长与短期零和/扣费负和博弈。
+  exit_criteria:
+    1: 能用自己的话说明投资与交易的区别，以及为何短期交易扣除费用后是负和博弈。
+    2: 给定 3 个真实案例（指数长期定投、财报短线博弈、高频做市），能判别其收益来源是风险溢价、价差还是对手盘转移。
+    3: 能分析“市场有效假说”在哪些条件下成立/失效，以及散户的真实优势与劣势。
+  level: 2
+  status_override: null
+  override_reason: null
+  waived_level: null
+  evidence: notes/N01-交易本质与博弈结构.md
+  stability_days: 18.0
+  last_reviewed_at: '2026-12-27'
+  next_review_at: '2026-12-30'
+  review_count: 1
+- id: order-book-mechanics
+  code: N02
+  stage: s1-foundations
+  title: 订单簿与撮合机制
+  est_hours: 1.5
+  summary: 掌握买卖盘（Bid/Ask）、点差（Spread）、盘口深度、做市商与 Maker/Taker 撮合逻辑。
+  exit_criteria:
+    1: 能解释 Bid、Ask、点差和成交量分别代表什么，以及为何小盘资产点差通常更大。
+    2: 给定一张模拟五档盘口，能算出一笔大额市价单的加权平均成交价和冲击成本。
+    3: 能解释流动性枯竭时为何会产生剧烈插针/跳空，以及做市商的风险来源（逆向选择）。
+  level: 2
+  status_override: null
+  override_reason: null
+  waived_level: null
+  evidence: notes/N02-订单簿与撮合机制.md
+  stability_days: 18.0
+  last_reviewed_at: '2026-12-27'
+  next_review_at: '2026-12-30'
+  review_count: 1
+- id: order-types-execution
+  code: N03
+  stage: s1-foundations
+  title: 订单类型与执行滑点
+  est_hours: 1.5
+  summary: 掌握市价单、限价单、止损单、止损限价单与 OCO；理解滑点与跳空不成交风险。
+  exit_criteria:
+    1: 能说出市价、限价、止损、止损限价四种订单各自解决什么执行问题。
+    2: 针对 3 种场景（急需止损逃生、低吸挂单、突破追入），能正确选用订单类型并说明潜在副作用。
+    3: 能分析财报/周末跳空下止损单与止损限价单各自的失效风险及应对方案。
+  level: 0
+  status_override: null
+  override_reason: null
+  waived_level: null
+  evidence: null
+  stability_days: null
+  last_reviewed_at: null
+  next_review_at: null
+  review_count: 0
+- id: trading-costs-leverage
+  code: N04
+  stage: s1-foundations
+  title: 交易成本、保证金与杠杆
+  est_hours: 2.0
+  summary: 算清佣金、滑点、印花税、隔夜利息与资金费率；理解初始/维持保证金与爆仓机制。
+  exit_criteria:
+    1: 能列举显性成本与隐性成本，并解释高杠杆为何既放大收益也急剧缩小容错空间。
+    2: 给定本金、杠杆倍数、维持保证金率与手续费，能算出强平价格和盈亏平衡涨幅。
+    3: 能论证为何高频小波段策略极易被成本吞噬，并识别交叉保证金 vs 逐仓保证金的尾险权衡。
+  level: 2
+  status_override: null
+  override_reason: null
+  waived_level: null
+  evidence: notes/N04-交易成本、保证金与杠杆.md
+  stability_days: 18.0
+  last_reviewed_at: '2026-12-27'
+  next_review_at: '2026-12-30'
+  review_count: 1
+- id: long-short-pnl
+  code: N05
+  stage: s1-foundations
+  title: 多空方向与盈亏核算
+  est_hours: 1.5
+  summary: 掌握做多/做空盈亏、已实现 vs 未实现盈亏、盯市制度（MtM）以及回本涨幅的非对称性。
+  exit_criteria:
+    1: 能说清做空的借券/合约机制，以及“亏 50% 需要涨 100% 才能回本”的直觉。
+    2: 给定一组含加仓、减仓、做空和手续费的成交记录，能独立算对已实现与浮动盈亏。
+    3: 能解释做空为何理论亏损无上限，以及波动率拖拽（volatility drag）对长期复利的影响。
+  level: 0
+  status_override: null
+  override_reason: null
+  waived_level: null
+  evidence: null
+  stability_days: null
+  last_reviewed_at: null
+  next_review_at: null
+  review_count: 0
+- id: equities-etf
+  code: N06
+  stage: s2-instruments
+  title: 股票与指数 ETF
+  est_hours: 2.0
+  summary: 理解股权现金流本质、估值与盈利驱动、个股特质风险与指数 ETF 分散/追踪误差。
+  exit_criteria:
+    1: 能解释买股票本质上买的是什么，以及指数 ETF 相对于单押个股的核心优势。
+    2: 给定两只 ETF（如宽基 vs 行业主题、实物 vs 合成），能从费率、流动性、追踪误差和集中度做对比。
+    3: 能剖析杠杆 ETF 的每日再平衡损耗为何导致长期横盘必亏。
+  level: 0
+  status_override: null
+  override_reason: null
+  waived_level: null
+  evidence: null
+  stability_days: null
+  last_reviewed_at: null
+  next_review_at: null
+  review_count: 0
+- id: bonds-rates
+  code: N07
+  stage: s2-instruments
+  title: 债券与利率常识
+  est_hours: 2.0
+  summary: 理解债券价格与收益率反向关系、久期弹性、信用利差以及国债收益率的跨资产定价锚作用。
+  exit_criteria:
+    1: 能解释“市场利率上升时存量债券价格为什么会跌”。
+    2: 给定两只不同期限/票息的债券，能判断谁的久期更大，并估算利率变动 1% 时的近似涨跌幅。
+    3: 能分析长债收益率变化如何同时重估股票估值与美元汇率，以及倒挂曲线的常见含义与误区。
+  level: 0
+  status_override: null
+  override_reason: null
+  waived_level: null
+  evidence: null
+  stability_days: null
+  last_reviewed_at: null
+  next_review_at: null
+  review_count: 0
+- id: fx-commodities
+  code: N08
+  stage: s2-instruments
+  title: 外汇与大宗商品
+  est_hours: 2.0
+  summary: 理解货币对计价、利差与央行周期；掌握能源/金属/农产品受供需、库存与季节性驱动的特性。
+  exit_criteria:
+    1: 能说明 EUR/USD 等货币对的基准/计价货币含义，以及黄金为何通常被视为实际利率的反面。
+    2: 给定某央行意外加息或 OPEC 减产情景，能推演对应外汇/商品的一阶方向与传导链条。
+    3: 能辨析大宗商品为何经常出现“长周期成本支撑 + 短期供给脉冲”，以及高杠杆外汇零售交易的结构性陷阱。
+  level: 0
+  status_override: null
+  override_reason: null
+  waived_level: null
+  evidence: null
+  stability_days: null
+  last_reviewed_at: null
+  next_review_at: null
+  review_count: 0
+- id: futures-forwards
+  code: N09
+  stage: s2-instruments
+  title: 期货与永续合约
+  est_hours: 2.5
+  summary: 掌握合约乘数、交割月、升贴水（Contango/Backwardation）、逐日盯市与加密永续资金费率。
+  exit_criteria:
+    1: 能说清期货交割日/展期成本与永续合约用资金费率锚定现货的核心机制。
+    2: 给定合约乘数、保证金率和价格波动，能计算一手期货的盈亏、杠杆率及展期损耗方向。
+    3: 能解释原油负油价事件或极端正费率下的结构性挤压风险，并对比现货持有 vs 期货/永续的适用场景。
+  level: 0
+  status_override: null
+  override_reason: null
+  waived_level: null
+  evidence: null
+  stability_days: null
+  last_reviewed_at: null
+  next_review_at: null
+  review_count: 0
+- id: options-basics
+  code: N10
+  stage: s2-instruments
+  title: 期权与非线性收益
+  est_hours: 3.0
+  summary: 理解 Call/Put、行权价、到期日、内在/时间价值、隐含波动率（IV）直觉及买卖方风险不对称。
+  exit_criteria:
+    1: 能说清四种基础头寸（买/卖 Call、买/卖 Put）各自的权利义务与损益封顶/无上限特征。
+    2: 给定一张期权报价与标的价格，能拆出内在价值与时间价值，并画出到期盈亏图（Payoff）。
+    3: 能分析“财报前买期权明明猜对方向却亏钱”（IV Crush）的原因，以及卖方尾部风险管理难点。
+  level: 0
+  status_override: null
+  override_reason: null
+  waived_level: null
+  evidence: null
+  stability_days: null
+  last_reviewed_at: null
+  next_review_at: null
+  review_count: 0
+- id: price-charts-structure
+  code: N11
+  stage: s3-analysis
+  title: K线与市场结构
+  est_hours: 1.5
+  summary: 读懂 OHLCV K线、多时间周期共振、高低点结构（趋势 vs 震荡）、支撑阻力与量价配合直觉。
+  exit_criteria:
+    1: 能从一根 K 线的实体与上下影线复原盘中多空博弈过程，并识别高/低点抬高或降低。
+    2: 给定一段走势图描述或 OHLC 序列，能标出关键支撑阻力区、趋势阶段与放量/缩量突破特征。
+    3: 能辨析“假突破”与多周期冲突（如日线空头中的 15 分钟反弹），说明为何单靠图形预测胜率有限。
+  level: 0
+  status_override: null
+  override_reason: null
+  waived_level: null
+  evidence: null
+  stability_days: null
+  last_reviewed_at: null
+  next_review_at: null
+  review_count: 0
+- id: fundamental-macro
+  code: N12
+  stage: s3-analysis
+  title: 基本面与宏观驱动
+  est_hours: 2.5
+  summary: 建立盈利/现金流与估值的直觉；理解通胀、利率、增长与流动性的宏观象限及“预期差 Pricing-in”。
+  exit_criteria:
+    1: 能解释“业绩明明增长，股价为什么大跌”（预期差）以及营收、利润、自由现金流的核心关系。
+    2: 给定四类宏观组合（复苏/过热/滞胀/衰退），能推演股、债、商品大致的顺风与逆风。
+    3: 能分辨估值扩张驱动 vs 盈利驱动行情，并识别“周期顶低 PE、周期底高 PE”的估值陷阱。
+  level: 0
+  status_override: null
+  override_reason: null
+  waived_level: null
+  evidence: null
+  stability_days: null
+  last_reviewed_at: null
+  next_review_at: null
+  review_count: 0
+- id: technical-indicators
+  code: N13
+  stage: s3-analysis
+  title: 常用技术指标与局限
+  est_hours: 2.0
+  summary: 理解均线、RSI、MACD、布林带与 ATR 的计算本质（滞后平滑），警惕指标共振误区与参数过拟合。
+  exit_criteria:
+    1: 能把均线、RSI、布林带和 ATR 按“趋势/动量/波动”归类，并说出它们为何本质上都是价格的衍生函数。
+    2: 给定一段震荡和一段单边行情，能判断均线交叉和 RSI 超买超卖分别在哪里有效、在哪里反复打脸。
+    3: 能戳穿“同时叠加 5 个同类指标提高胜率”的伪独立性陷阱，并说明 ATR 在止损/定仓中的正确用法。
+  level: 0
+  status_override: null
+  override_reason: null
+  waived_level: null
+  evidence: null
+  stability_days: null
+  last_reviewed_at: null
+  next_review_at: null
+  review_count: 0
+- id: volatility-regime
+  code: N14
+  stage: s3-analysis
+  title: 波动率与市场状态切换
+  est_hours: 2.0
+  summary: 区分历史波动率（HV）与隐含波动率（IV）；识别低波趋势、高波震荡、危机飙升等市场 Regime。
+  exit_criteria:
+    1: 能解释高波动为何既放大盈利机会也放大止损被扫概率，以及 HV 与 IV 的基本区别。
+    2: 给定某资产的近期 ATR 与区间宽度变化，能判断当前更偏向趋势状态还是均值回归状态。
+    3: 能论证为何绝大多数单一策略会在 Regime 切换时集体回撤，并提出简单的状态过滤思路。
+  level: 0
+  status_override: null
+  override_reason: null
+  waived_level: null
+  evidence: null
+  stability_days: null
+  last_reviewed_at: null
+  next_review_at: null
+  review_count: 0
+- id: event-sentiment
+  code: N15
+  stage: s3-analysis
+  title: 事件驱动与市场情绪
+  est_hours: 1.5
+  summary: 掌握财报/CPI/议息决议等事件窗口的波动特征，以及拥挤交易、止损踩踏与反向情绪信号直觉。
+  exit_criteria:
+    1: 能列举影响股/汇/债/商品的关键日历事件，并解释为何事件公布前后点差扩大且滑点剧增。
+    2: 针对一次重大宏观数据公布前后的持仓，能制定合理的事前降杠杆或规避窗口方案。
+    3: 能分析“买预期卖事实”及拥挤交易平仓踩踏的形成机理，并指出情绪指标为何只适合极端区参考。
+  level: 0
+  status_override: null
+  override_reason: null
+  waived_level: null
+  evidence: null
+  stability_days: null
+  last_reviewed_at: null
+  next_review_at: null
+  review_count: 0
+- id: trend-following
+  code: N16
+  stage: s4-strategies
+  title: 趋势跟踪与突破策略
+  est_hours: 2.5
+  summary: 拆解均线/海龟/通道突破逻辑；理解“低胜率 + 高盈亏比 + 截断亏损让利润奔跑”的数学结构。
+  exit_criteria:
+    1: 能描述趋势跟踪的核心假设（肥尾动量延续）及其与“抄底摸顶”的根本区别。
+    2: 能写出一套完整的简化突破策略规则（入场、初始止损、移动止盈、适用品种与周期）。
+    3: 能分析为何趋势策略常有 30%-40% 胜率却仍长期盈利，以及震荡磨损期如何导致交易者中途放弃。
+  level: 0
+  status_override: null
+  override_reason: null
+  waived_level: null
+  evidence: null
+  stability_days: null
+  last_reviewed_at: null
+  next_review_at: null
+  review_count: 0
+- id: mean-reversion
+  code: N17
+  stage: s4-strategies
+  title: 均值回归与网格策略
+  est_hours: 2.5
+  summary: 理解区间高抛低吸、布林带回归与网格交易；剖析“高胜率 + 低盈亏比 + 肥尾破位”的隐蔽风险。
+  exit_criteria:
+    1: 能说明均值回归为何依赖“价格存在合理锚/箱体”，并描述网格交易的利润来源。
+    2: 给定一个震荡区间与网格参数，能核算震荡收益、最大浮亏及跌穿下界时的现货套牢/爆仓风险。
+    3: 能解释马丁格尔（亏损加倍补仓）与无止损逆势加仓为何本质上是“捡钢镚压路机前”。
+  level: 0
+  status_override: null
+  override_reason: null
+  waived_level: null
+  evidence: null
+  stability_days: null
+  last_reviewed_at: null
+  next_review_at: null
+  review_count: 0
+- id: value-macro-investing
+  code: N18
+  stage: s4-strategies
+  title: 价值配置与宏观波段
+  est_hours: 2.0
+  summary: 理解定投、股债再平衡、安全边际与长周期宏观配置，对比其与中短期交易的时间与精力权衡。
+  exit_criteria:
+    1: 能解释资产配置中的再平衡如何天然实现“低买高卖”，以及安全边际的含义。
+    2: 给定一份 10 年期资金目标和风险承受度，能搭出一个简洁的多资产配置比例与再平衡规则。
+    3: 能分析“价值陷阱”以及高相关性危机下传统 60/40 分散失效的条件（如股债双杀）。
+  level: 0
+  status_override: null
+  override_reason: null
+  waived_level: null
+  evidence: null
+  stability_days: null
+  last_reviewed_at: null
+  next_review_at: null
+  review_count: 0
+- id: arbitrage-hedging
+  code: N19
+  stage: s4-strategies
+  title: 套利、配对与对冲策略
+  est_hours: 2.5
+  summary: 掌握期现基差套利、资金费率套利、配对交易及 Delta 对冲直觉，理解“无风险套利”背后的隐含风险。
+  exit_criteria:
+    1: 能说明期现套利或资金费率套利如何通过多空双腿剥离方向风险并赚取利差/基差。
+    2: 给定现货价格与永续资金费率/期货升水，能估算扣费后的年化套利收益及资金占用。
+    3: 能列举套利策略真实的翻车方式（腿滑点、交易所对手方风险、强平挤压、相关性永久破裂）。
+  level: 0
+  status_override: null
+  override_reason: null
+  waived_level: null
+  evidence: null
+  stability_days: null
+  last_reviewed_at: null
+  next_review_at: null
+  review_count: 0
+- id: strategy-comparison
+  code: N20
+  stage: s4-strategies
+  title: 策略匹配与期望值框架
+  est_hours: 2.0
+  summary: 用正期望公式 EV 与回撤/夏普/卡玛直觉统一衡量所有策略，建立“品种×周期×性格×市场状态”匹配表。
+  exit_criteria:
+    1: 能用期望值公式解释为何高胜率不等于赚钱、低胜率也可以很赚钱。
+    2: 给定 A（胜率 35%、盈亏比 3:1）与 B（胜率 75%、盈亏比 0.4:1）两种策略，能计算期望值并比较最大连亏与尾险特征。
+    3: 能根据个人时间精力、资金规模和心理承受度，论证自己当前阶段适合先深耕哪一类策略并排除哪些。
+  level: 0
+  status_override: null
+  override_reason: null
+  waived_level: null
+  evidence: null
+  stability_days: null
+  last_reviewed_at: null
+  next_review_at: null
+  review_count: 0
+- id: position-sizing-risk
+  code: N21
+  stage: s5-risk-execution
+  title: 仓位管理与风险预算
+  est_hours: 2.5
+  summary: 掌握固定风险百分比（1%-2%）、ATR 波动率定仓、凯利公式/半凯利直觉与组合相关性风险控制。
+  exit_criteria:
+    1: 能解释“仓位大小由止损距离和最大单笔可承受亏损倒推，而不是拍脑袋决定”。
+    2: 给定账户净值、入场价、止损价和 1% 风险预算，能独立算出准确下单数量与总名义敞口。
+    3: 能分析同时持有 5 个高相关多头仓位为何等价于单笔 5 倍风险，以及全凯利在参数估计误差下的毁灭性回撤。
+  level: 0
+  status_override: null
+  override_reason: null
+  waived_level: null
+  evidence: null
+  stability_days: null
+  last_reviewed_at: null
+  next_review_at: null
+  review_count: 0
+- id: backtesting-biases
+  code: N22
+  stage: s5-risk-execution
+  title: 策略回测与常见陷阱
+  est_hours: 2.5
+  summary: 理解样本内外划分与滚动验证；识别未来函数、幸存者偏差、过拟合、数据窥探及成本漏算。
+  exit_criteria:
+    1: 能列出至少 4 种让回测曲线看起来“完美无瑕”但实盘立刻亏钱的常见偏差。
+    2: 给定一份漂亮的历史回测报告（高胜率、极小回撤、多参数优化），能设计一套质疑与样本外检验清单。
+    3: 能分析交易次数太少带来的统计不显著问题，以及为何简单稳健规则往往优于复杂拟合规则。
+  level: 0
+  status_override: null
+  override_reason: null
+  waived_level: null
+  evidence: null
+  stability_days: null
+  last_reviewed_at: null
+  next_review_at: null
+  review_count: 0
+- id: psychology-journal
+  code: N23
+  stage: s5-risk-execution
+  title: 交易心理与复盘日志
+  est_hours: 2.0
+  summary: 识别损失厌恶、处置效应、报复性交易与确认偏误；建立区分“决策质量 vs 单笔运气”的日志体系。
+  exit_criteria:
+    1: 能用自己的话解释处置效应（拿住亏损、早早卖掉盈利）和结果偏误对长期期望值的破坏。
+    2: 能设计一页实用的交易日志模板，记录事前计划、入场理由、情绪状态、偏离度与事后复盘。
+    3: 能区分“遵守规则但止损的好交易”与“违背规则却侥幸赚钱的坏交易”，并制定连亏熔断规则。
+  level: 0
+  status_override: null
+  override_reason: null
+  waived_level: null
+  evidence: null
+  stability_days: null
+  last_reviewed_at: null
+  next_review_at: null
+  review_count: 0
+- id: paper-to-live-plan
+  code: N24
+  stage: s5-risk-execution
+  title: 综合实战：模拟盘与交易系统
+  est_hours: 3.0
+  summary: 串联前面所有模块，写出 1 页可执行的交易系统说明书，并明确模拟盘→小额实盘升级门禁。
+  exit_criteria:
+    1: 能口头串联“品种选择 → 市场状态判断 → 策略信号 → 仓位计算 → 订单执行 → 复盘记录”的完整闭环。
+    2: 独立产出 1 页《个人交易系统说明书》（品种、周期、入场、出场、单笔/日内/月度最大风控线、禁做清单），并通过 Agent 评审。
+    3: 能经受住极端压力情景追问（连续 10 笔止损、黑天鹅跳空、策略半年不赚钱），给出清晰的停机与修订触发条件。
+  level: 0
+  status_override: null
+  override_reason: null
+  waived_level: null
+  evidence: null
+  stability_days: null
+  last_reviewed_at: null
+  next_review_at: null
+  review_count: 0
+edges:
+- from: what-is-trading
+  to: order-book-mechanics
+  type: hard
+  min_level: 1
+  reason: 理解为何需要二级市场撮合
+- from: order-book-mechanics
+  to: order-types-execution
+  type: hard
+  min_level: 2
+  reason: 订单类型本质是对订单簿的指令
+- from: order-book-mechanics
+  to: trading-costs-leverage
+  type: hard
+  min_level: 1
+  reason: 理解点差与吃单费用
+- from: order-types-execution
+  to: long-short-pnl
+  type: hard
+  min_level: 1
+  reason: 执行价决定实际盈亏
+- from: trading-costs-leverage
+  to: long-short-pnl
+  type: hard
+  min_level: 2
+  reason: 净盈亏必须扣除成本与融资费
+- from: what-is-trading
+  to: equities-etf
+  type: hard
+  min_level: 2
+  reason: 区分股权正和回报与短期博弈
+- from: trading-costs-leverage
+  to: equities-etf
+  type: hard
+  min_level: 1
+  reason: 理解费率、印花税与融券
+- from: what-is-trading
+  to: bonds-rates
+  type: hard
+  min_level: 1
+  reason: 理解资本定价基本概念
+- from: long-short-pnl
+  to: fx-commodities
+  type: hard
+  min_level: 1
+  reason: 货币对双向交易与点值盈亏
+- from: bonds-rates
+  to: fx-commodities
+  type: hard
+  min_level: 1
+  reason: 利差与实际利率是汇率与黄金主驱动
+- from: long-short-pnl
+  to: futures-forwards
+  type: hard
+  min_level: 2
+  reason: 期货逐日盯市与多空对称核算
+- from: long-short-pnl
+  to: options-basics
+  type: hard
+  min_level: 2
+  reason: 对比线性盈亏与非线性期权收益
+- from: equities-etf
+  to: options-basics
+  type: hard
+  min_level: 1
+  reason: 理解标的资产价格行为
+- from: bonds-rates
+  to: options-basics
+  type: soft
+  min_level: 1
+  reason: 无风险利率影响期权定价与贴现
+- from: order-book-mechanics
+  to: price-charts-structure
+  type: hard
+  min_level: 1
+  reason: K线是成交撮合历史的压缩
+- from: equities-etf
+  to: fundamental-macro
+  type: hard
+  min_level: 2
+  reason: 理解企业盈利与估值框架
+- from: bonds-rates
+  to: fundamental-macro
+  type: hard
+  min_level: 2
+  reason: 利率与流动性是宏观定价锚
+- from: price-charts-structure
+  to: technical-indicators
+  type: hard
+  min_level: 2
+  reason: 指标是对价格与成交量的数学加工
+- from: technical-indicators
+  to: volatility-regime
+  type: hard
+  min_level: 1
+  reason: ATR 与布林带帮助刻画波动状态
+- from: options-basics
+  to: volatility-regime
+  type: soft
+  min_level: 1
+  reason: 隐含波动率概念深化状态认知
+- from: fundamental-macro
+  to: event-sentiment
+  type: hard
+  min_level: 1
+  reason: 理解为何宏观/财报事件带来预期差
+- from: price-charts-structure
+  to: event-sentiment
+  type: hard
+  min_level: 1
+  reason: 结合走势识别踩踏与情绪极端
+- from: technical-indicators
+  to: trend-following
+  type: hard
+  min_level: 2
+  reason: 均线/突破/ATR 构成典型趋势规则
+- from: volatility-regime
+  to: trend-following
+  type: hard
+  min_level: 1
+  reason: 趋势策略依赖波动扩散与趋势状态
+- from: long-short-pnl
+  to: trend-following
+  type: hard
+  min_level: 2
+  reason: 计算盈亏比与移动止盈效果
+- from: technical-indicators
+  to: mean-reversion
+  type: hard
+  min_level: 2
+  reason: 震荡指标/布林带用于定义偏离度
+- from: volatility-regime
+  to: mean-reversion
+  type: hard
+  min_level: 2
+  reason: 均值回归高度依赖区分震荡 vs 单边
+- from: fundamental-macro
+  to: value-macro-investing
+  type: hard
+  min_level: 2
+  reason: 配置与波段基于估值与宏观周期
+- from: futures-forwards
+  to: arbitrage-hedging
+  type: hard
+  min_level: 2
+  reason: 期现基差与资金费率是经典套利标的
+- from: options-basics
+  to: arbitrage-hedging
+  type: hard
+  min_level: 1
+  reason: 理解 Delta 对冲与风险剥离直觉
+- from: trend-following
+  to: strategy-comparison
+  type: hard
+  min_level: 2
+  reason: 掌握低胜率高盈亏比代表策略
+- from: mean-reversion
+  to: strategy-comparison
+  type: hard
+  min_level: 2
+  reason: 掌握高胜率低盈亏比代表策略
+- from: value-macro-investing
+  to: strategy-comparison
+  type: hard
+  min_level: 1
+  reason: 纳入长周期配置对比维度
+- from: arbitrage-hedging
+  to: strategy-comparison
+  type: hard
+  min_level: 1
+  reason: 纳入市场中性对比维度
+- from: long-short-pnl
+  to: position-sizing-risk
+  type: hard
+  min_level: 2
+  reason: 倒推单笔亏损与敞口计算
+- from: volatility-regime
+  to: position-sizing-risk
+  type: hard
+  min_level: 2
+  reason: 用波动率调整仓位避免高波爆仓
+- from: strategy-comparison
+  to: backtesting-biases
+  type: hard
+  min_level: 2
+  reason: 用期望值与回撤指标评估回测结果
+- from: position-sizing-risk
+  to: psychology-journal
+  type: hard
+  min_level: 1
+  reason: 理解仓位失控如何诱发情绪失控
+- from: strategy-comparison
+  to: psychology-journal
+  type: hard
+  min_level: 1
+  reason: 区分规则内亏损与随机运气
+- from: position-sizing-risk
+  to: paper-to-live-plan
+  type: hard
+  min_level: 2
+  reason: 交易系统核心是风控与仓位规则
+- from: backtesting-biases
+  to: paper-to-live-plan
+  type: hard
+  min_level: 2
+  reason: 上线前必须完成稳健性检验与样本外验证
+- from: psychology-journal
+  to: paper-to-live-plan
+  type: hard
+  min_level: 2
+  reason: 配备执行日志与熔断纪律
