@@ -30,12 +30,13 @@
     ├── srs/
     │   ├── items.yaml         # 显式纳管（Opt-in）的独立笔记 SRS 状态
     │   └── events.jsonl       # 全库统一复习与验收审计日志
-    └── bin/
-        ├── vaultctl.py        # 唯一统一 CLI 入口（纯 Python + PyYAML，零重依赖）
-        ├── common.py          # 共享配置、Frontmatter 无损解析与遗忘曲线公式
-        ├── srs.py             # 全局遗忘曲线服务（聚合独立笔记 + 所有学习路线图）
-        ├── roadmap.py         # 系统学习路线图 DAG + D2 + Obsidian Canvas 服务
-        └── dashboard.py       # 00-Dashboard.md 全局仪表盘生成器
+    ├── bin/
+    │   ├── vaultctl.py        # 唯一统一 CLI 入口（纯 Python + PyYAML，零重依赖）
+    │   ├── common.py          # 共享配置、Frontmatter 无损解析与遗忘曲线公式
+    │   ├── srs.py             # 全局遗忘曲线服务（聚合独立笔记 + 所有学习路线图）
+    │   ├── roadmap.py         # 系统学习路线图 DAG + D2 + Obsidian Canvas 服务
+    │   └── dashboard.py       # 00-Dashboard.md 全局仪表盘生成器
+    └── studio/                # [可选] Vault Study Studio Web 工作台（共用 vaultctl.py 为唯一状态写入入口，详见 .ops/studio/README.md）
 ```
 
 - **动态目录发现**：Agent 在新建笔记、归类内容或为新学习主题选址前，必须先**查看当前仓库根目录结构并参考 `README.md`（如有）**，遵循用户当前的分类方式；不要假设固定的文件夹名称。
@@ -73,8 +74,8 @@
 ├── 00-路线图总览.md           # [自动生成] 主题进度首页 + D2 总览/分阶段图 + 双链目录
 ├── roadmap.canvas            # [自动生成] Obsidian 原生交互白板（已学节点为可预览文件卡）
 ├── notes/                    # [活笔记源] 仅存放已学/在学节点的 Nxx-<标题>.md（严禁批量生成空占位文件）
-├── assets/                   # [自动生成] D2 编译后的 PNG（overview.png、roadmap.png、stages/*.png）
-└── .roadmap/                 # [隐藏目录] roadmap.yaml / events.jsonl / state.json / d2/
+├── assets/                   # [自动生成] D2 编译后的 PNG（overview.png、roadmap.png、stages/*.png）及归档导出的 sketches/*.png
+└── .roadmap/                 # [隐藏目录] roadmap.yaml / events.jsonl / state.json / d2/ / studio/（工作台白板、缓存组件与会话映射）
 ```
 
 ### 掌握度四级制与 DAG 规则

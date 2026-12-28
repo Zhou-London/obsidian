@@ -11,3 +11,8 @@ Thumbs.db
 .ops/**/*.pyc
 .ops/tmp/
 **/.roadmap/d2/
+
+# Vault Study Studio build artifacts & runtime files
+.ops/studio/**/node_modules/
+.ops/studio/**/dist/
+.ops/studio/.runtime/

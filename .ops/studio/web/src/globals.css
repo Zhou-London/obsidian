@@ -1,0 +1,350 @@
+@import "tailwindcss";
+@import "@heroui/styles";
+@import "katex/dist/katex.min.css";
+@import "@xyflow/react/dist/style.css";
+
+/* 5-tier mobile-first breakpoints:
+ * baseline: 320px–479px
+ * xs:       480px–767px
+ * md:       768px–1023px
+ * lg:       1024px–1199px
+ * xl:       1200px+
+ */
+@theme {
+  --breakpoint-xs: 30rem;
+  --breakpoint-md: 48rem;
+  --breakpoint-lg: 64rem;
+  --breakpoint-xl: 75rem;
+
+  --font-sans: "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", "Source Han Sans SC", "IBM Plex Sans", "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", "SF Mono", "Menlo", "Consolas", monospace;
+}
+
+@layer base {
+  /* Deliberate scholarly spruce-teal primary + warm paper / charcoal neutrals + 4 semantic colors */
+  :root,
+  .light,
+  [data-theme="light"] {
+    --accent: oklch(0.47 0.095 196);
+    --accent-foreground: oklch(0.99 0.004 85);
+    --info: oklch(0.50 0.095 232);
+    --info-soft: color-mix(in oklab, var(--info) 12%, transparent);
+    --info-soft-foreground: color-mix(in oklab, var(--info) 85%, var(--foreground) 15%);
+
+    --background: oklch(0.972 0.006 85);
+    --foreground: oklch(0.21 0.008 75);
+    --surface: oklch(0.995 0.003 85);
+    --surface-secondary: oklch(0.952 0.006 85);
+    --surface-tertiary: oklch(0.928 0.007 85);
+    --overlay: oklch(0.996 0.003 85);
+    --muted: oklch(0.48 0.010 75);
+    --border: oklch(0.875 0.008 82);
+    --separator: oklch(0.895 0.007 82);
+    --default: oklch(0.935 0.006 85);
+    --field-background: oklch(0.996 0.003 85);
+    --field-border: oklch(0.84 0.009 82);
+    --field-border-width: 1px;
+
+    --success: oklch(0.55 0.13 152);
+    --success-foreground: oklch(0.99 0.004 85);
+    --warning: oklch(0.68 0.13 74);
+    --warning-foreground: oklch(0.20 0.01 75);
+    --danger: oklch(0.55 0.16 25);
+    --danger-foreground: oklch(0.99 0.004 85);
+
+    --board-bg: oklch(0.964 0.008 84);
+    --board-dot: oklch(0.80 0.012 80 / 0.55);
+    --ink-default: #1f1e1b;
+    --ink-primary: #1a666b;
+    --ink-danger: #b53a2f;
+    --ink-warning: #a67118;
+  }
+
+  .dark,
+  [data-theme="dark"] {
+    --accent: oklch(0.68 0.105 192);
+    --accent-foreground: oklch(0.16 0.008 75);
+    --info: oklch(0.70 0.10 232);
+    --info-soft: color-mix(in oklab, var(--info) 16%, transparent);
+    --info-soft-foreground: color-mix(in oklab, var(--info) 85%, var(--foreground) 15%);
+
+    --background: oklch(0.175 0.007 75);
+    --foreground: oklch(0.925 0.006 85);
+    --surface: oklch(0.215 0.007 75);
+    --surface-secondary: oklch(0.25 0.007 75);
+    --surface-tertiary: oklch(0.285 0.008 75);
+    --overlay: oklch(0.225 0.007 75);
+    --muted: oklch(0.68 0.009 82);
+    --border: oklch(0.32 0.008 78);
+    --separator: oklch(0.29 0.008 78);
+    --default: oklch(0.26 0.008 76);
+    --field-background: oklch(0.195 0.007 75);
+    --field-border: oklch(0.34 0.009 78);
+    --field-border-width: 1px;
+
+    --success: oklch(0.70 0.13 152);
+    --success-foreground: oklch(0.16 0.008 75);
+    --warning: oklch(0.78 0.13 76);
+    --warning-foreground: oklch(0.16 0.008 75);
+    --danger: oklch(0.67 0.16 25);
+    --danger-foreground: oklch(0.16 0.008 75);
+
+    --board-bg: oklch(0.158 0.006 75);
+    --board-dot: oklch(0.42 0.009 80 / 0.45);
+    --ink-default: #ebe7df;
+    --ink-primary: #5cb5ba;
+    --ink-danger: #e06a5f;
+    --ink-warning: #d9a441;
+  }
+
+  html,
+  body {
+    margin: 0;
+    padding: 0;
+    min-height: 100%;
+    font-family: var(--font-sans);
+    font-size: 16px;
+    font-weight: 400;
+    line-height: 1.5;
+    background-color: var(--background);
+    color: var(--foreground);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    overflow-x: clip;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  strong,
+  th {
+    font-weight: 500;
+  }
+
+  code,
+  pre,
+  kbd {
+    font-family: var(--font-mono);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+}
+
+/* HeroUI v3 Dropdown.Trigger combined with buttonVariants must preserve inline-flex centering */
+.dropdown__trigger.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Warm archival paper / low-contrast charcoal micro-dot canvas */
+.studio-board-surface {
+  background-color: var(--board-bg);
+  background-image: radial-gradient(circle, var(--board-dot) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+/* Motion strictly transform + opacity and < 300ms */
+.studio-motion {
+  transition-property: transform, opacity;
+  transition-duration: 200ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.studio-board-pan-smooth {
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes studio-highlight-pulse {
+  0% {
+    opacity: 0.72;
+    transform: scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.studio-widget-highlight {
+  animation: studio-highlight-pulse 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Markdown & KaTeX typography strictly using 12/14/16/24px, weights 400/500, 8px spacing */
+.studio-prose {
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.65;
+  color: var(--foreground);
+  word-break: break-word;
+}
+
+.studio-prose > *:first-child {
+  margin-top: 0;
+}
+
+.studio-prose > *:last-child {
+  margin-bottom: 0;
+}
+
+.studio-prose h1 {
+  font-size: 24px;
+  font-weight: 500;
+  line-height: 1.3;
+  margin-top: 24px;
+  margin-bottom: 16px;
+}
+
+.studio-prose h2,
+.studio-prose h3,
+.studio-prose h4 {
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.4;
+  margin-top: 16px;
+  margin-bottom: 8px;
+}
+
+.studio-prose p,
+.studio-prose ul,
+.studio-prose ol,
+.studio-prose pre,
+.studio-prose blockquote,
+.studio-prose table {
+  margin-top: 0;
+  margin-bottom: 16px;
+}
+
+.studio-prose ul,
+.studio-prose ol {
+  padding-left: 24px;
+}
+
+.studio-prose ul {
+  list-style-type: disc;
+}
+
+.studio-prose ol {
+  list-style-type: decimal;
+}
+
+.studio-prose li + li {
+  margin-top: 8px;
+}
+
+.studio-prose code {
+  font-size: 12px;
+  background-color: var(--surface-secondary);
+  padding: 0 8px;
+  border-radius: 4px;
+}
+
+.studio-prose pre {
+  overflow-x: auto;
+  background-color: var(--surface-secondary);
+  padding: 16px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+}
+
+.studio-prose pre code {
+  background-color: transparent;
+  padding: 0;
+  font-size: 12px;
+}
+
+.studio-prose blockquote {
+  background-color: var(--surface-secondary);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 16px;
+  color: var(--muted);
+}
+
+.studio-prose table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  display: block;
+  overflow-x: auto;
+}
+
+.studio-prose th,
+.studio-prose td {
+  border: 1px solid var(--border);
+  padding: 8px 16px;
+  text-align: left;
+  word-break: normal;
+  overflow-wrap: break-word;
+}
+
+.studio-prose th {
+  background-color: var(--surface-secondary);
+  font-weight: 500;
+}
+
+.studio-prose img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  margin: 8px 0;
+}
+
+.studio-prose hr {
+  border: 0;
+  border-top: 1px solid var(--separator);
+  margin: 16px 0;
+}
+
+.studio-prose .katex-display {
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 8px 0;
+}
+
+/* React Flow theme integration */
+.react-flow__background {
+  background-color: var(--board-bg);
+}
+
+.react-flow__controls {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: none;
+}
+
+.react-flow__controls-button {
+  background-color: var(--surface);
+  color: var(--foreground);
+  border-bottom: 1px solid var(--border);
+}
+
+.react-flow__controls-button:hover {
+  background-color: var(--surface-secondary);
+}
+
+.react-flow__minimap {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

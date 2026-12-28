@@ -3,6 +3,7 @@
 由你与 Agent 共同维护的 Agent-Native 个人知识库（Obsidian Vault + 内置 `.ops/` 服务层）。
 
 - **日常入口**：[[00-Dashboard|🏠 个人知识库仪表盘]]（今日全局复习与学习路线图总览）
+- **交互学习工作台**：运行 `.ops/studio/start.sh` 后访问 `http://127.0.0.1:4450`（基于 `agy acp` 与无限白板的 Web 工作台，详见 `.ops/studio/README.md`）
 - **服务协议**：[[AGENTS|⚙️ Agent 服务协议与命令速查]]（全局遗忘曲线 SRS + DAG 系统学习路线图）
 
 ## 当前目录
