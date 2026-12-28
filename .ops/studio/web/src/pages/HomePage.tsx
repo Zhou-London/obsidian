@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   Alert,
   Button,
@@ -16,6 +16,7 @@ import { api } from "@/lib/api";
 import { formatShortDate } from "@/lib/labels";
 
 export function HomePage() {
+  const navigate = useNavigate();
   const [data, setData] = useState<HomeSummaryResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -41,24 +42,20 @@ export function HomePage() {
     <AppShell title="学习工作台">
       {loading ? (
         <div className="flex flex-col gap-6" aria-busy="true" aria-label="正在加载学习进度">
-          <Skeleton className="h-32 w-full rounded-xl" />
+          <Skeleton className="h-32 w-full rounded-3xl" />
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <Skeleton className="h-44 w-full rounded-xl" />
-            <Skeleton className="h-44 w-full rounded-xl" />
+            <Skeleton className="h-44 w-full rounded-3xl" />
+            <Skeleton className="h-44 w-full rounded-3xl" />
           </div>
         </div>
       ) : error ? (
-        <Alert status="danger" className="p-6 rounded-xl">
+        <Alert status="danger">
+          <Alert.Indicator />
           <Alert.Content className="flex flex-col gap-4">
-            <Alert.Title className="text-base font-medium">无法加载学习概览</Alert.Title>
-            <Alert.Description className="text-sm">{error}</Alert.Description>
+            <Alert.Title>无法加载学习概览</Alert.Title>
+            <Alert.Description>{error}</Alert.Description>
             <div>
-              <Button
-                variant="primary"
-                size="md"
-                onPress={() => void loadHome()}
-                className="h-12 px-6 text-sm font-medium"
-              >
+              <Button variant="primary" onPress={() => void loadHome()}>
                 <RefreshCw className="size-4" aria-hidden="true" />
                 <span>重新加载</span>
               </Button>
@@ -67,81 +64,71 @@ export function HomePage() {
         </Alert>
       ) : data ? (
         <div className="flex flex-col gap-6 md:gap-8">
-          {/* Prominent Review Pool card */}
+          {/* Review Pool card */}
           <section aria-label="遗忘池">
-            <Link
-              to="/review"
-              className="block rounded-xl studio-motion hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-[var(--focus)]"
+            <Card
+              variant="default"
+              className={`p-6 ${data.reviewPool.reviewDueTotal > 0 ? "ring-1 ring-accent/30" : ""}`}
             >
-              <Card
-                variant="default"
-                className={`border rounded-xl p-6 ${
-                  data.reviewPool.reviewDueTotal > 0
-                    ? "border-[var(--accent)] bg-[var(--surface)]"
-                    : "border-[var(--border)] bg-[var(--surface)]"
-                }`}
-              >
-                <Card.Content className="p-0 flex flex-col xs:flex-row xs:items-center justify-between gap-4">
-                  <div className="flex flex-col gap-2 min-w-0">
-                    <div className="flex items-center gap-2">
-                      <h2 className="text-base md:text-2xl font-medium m-0 text-[var(--foreground)]">
-                        遗忘池
-                      </h2>
-                      {data.reviewPool.reviewDueTotal > 0 ? (
-                        <Chip size="sm" color="accent" variant="soft">
-                          <Chip.Label className="text-xs font-normal">今日待复习</Chip.Label>
-                        </Chip>
-                      ) : null}
-                    </div>
-
+              <Card.Content className="flex flex-col xs:flex-row xs:items-center justify-between gap-4">
+                <div className="flex flex-col gap-2 min-w-0">
+                  <div className="flex items-center gap-2">
+                    <h2 className="text-base md:text-2xl font-semibold m-0 text-foreground">
+                      遗忘池
+                    </h2>
                     {data.reviewPool.reviewDueTotal > 0 ? (
-                      <div className="flex items-baseline gap-2">
-                        <span className="text-[32px] font-medium font-mono tabular-nums leading-none text-[var(--accent)]">
-                          {data.reviewPool.todayReviews.length}
-                        </span>
-                        <span className="text-sm text-[var(--muted)]">
-                          项待复习
-                          {data.reviewPool.deferredReviewsCount > 0
-                            ? ` · 顺延 ${data.reviewPool.deferredReviewsCount} 项`
-                            : ""}
-                        </span>
-                      </div>
-                    ) : data.reviewPool.nextUpcoming ? (
-                      <p className="text-base font-mono tabular-nums text-[var(--muted)] m-0">
-                        {formatShortDate(data.reviewPool.nextUpcoming.date)} ·{" "}
-                        {data.reviewPool.nextUpcoming.count} 项
-                      </p>
-                    ) : (
-                      <p className="text-sm text-[var(--muted)] m-0">暂无待复习项目</p>
-                    )}
+                      <Chip size="sm" color="accent" variant="soft">
+                        <Chip.Label>今日待复习</Chip.Label>
+                      </Chip>
+                    ) : null}
                   </div>
 
-                  <div className="flex items-center gap-2 text-sm font-medium text-[var(--accent)] shrink-0">
-                    <span>
-                      {data.reviewPool.reviewDueTotal > 0 ? "开始复习" : "查看详情"}
-                    </span>
-                    <ArrowRight className="size-4" aria-hidden="true" />
-                  </div>
-                </Card.Content>
-              </Card>
-            </Link>
+                  {data.reviewPool.reviewDueTotal > 0 ? (
+                    <div className="flex items-baseline gap-2">
+                      <span className="text-[32px] font-semibold font-mono tabular-nums leading-none text-accent">
+                        {data.reviewPool.todayReviews.length}
+                      </span>
+                      <span className="text-sm text-muted">
+                        项待复习
+                        {data.reviewPool.deferredReviewsCount > 0
+                          ? ` · 顺延 ${data.reviewPool.deferredReviewsCount} 项`
+                          : ""}
+                      </span>
+                    </div>
+                  ) : data.reviewPool.nextUpcoming ? (
+                    <p className="text-base font-mono tabular-nums text-muted m-0">
+                      {formatShortDate(data.reviewPool.nextUpcoming.date)} ·{" "}
+                      {data.reviewPool.nextUpcoming.count} 项
+                    </p>
+                  ) : (
+                    <p className="text-sm text-muted m-0">暂无待复习项目</p>
+                  )}
+                </div>
+
+                <Button
+                  variant={data.reviewPool.reviewDueTotal > 0 ? "primary" : "secondary"}
+                  onPress={() => navigate("/review")}
+                  className="shrink-0 w-full xs:w-auto"
+                >
+                  <span>
+                    {data.reviewPool.reviewDueTotal > 0 ? "开始复习" : "查看详情"}
+                  </span>
+                  <ArrowRight className="size-4" aria-hidden="true" />
+                </Button>
+              </Card.Content>
+            </Card>
           </section>
 
           {/* Active learning roadmaps */}
           <section aria-label="学习主题" className="flex flex-col gap-4">
             {data.roadmaps.length === 0 ? (
-              <Card variant="default" className="border border-[var(--border)] rounded-xl p-8">
-                <Card.Content className="p-0">
+              <Card variant="default" className="p-8">
+                <Card.Content>
                   <EmptyState className="flex flex-col items-center gap-4 text-center">
-                    <p className="text-base font-medium text-[var(--foreground)] m-0">
+                    <p className="text-base font-medium text-foreground m-0">
                       当前没有进行中的学习主题
                     </p>
-                    <Button
-                      variant="secondary"
-                      size="md"
-                      onPress={() => void loadHome()}
-                      className="h-12 px-6 text-sm font-medium"
-                    >
+                    <Button variant="secondary" onPress={() => void loadHome()}>
                       刷新列表
                     </Button>
                   </EmptyState>
@@ -160,30 +147,32 @@ export function HomePage() {
                     <Link
                       key={topic.slug}
                       to={`/roadmap/${encodeURIComponent(topic.slug)}`}
-                      className="block rounded-xl studio-motion hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-[var(--focus)]"
+                      className="block rounded-3xl studio-motion hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                     >
                       <Card
                         variant="default"
-                        className="h-full border border-[var(--border)] bg-[var(--surface)] rounded-xl p-6 flex flex-col justify-between gap-6"
+                        className="h-full p-6 justify-between gap-6"
                       >
-                        <Card.Header className="p-0 flex flex-row items-start justify-between gap-4">
-                          <Card.Title className="text-base md:text-2xl font-medium text-[var(--foreground)] m-0">
+                        <Card.Header className="flex-row items-start justify-between gap-4">
+                          <Card.Title className="text-base md:text-2xl font-semibold text-foreground m-0">
                             {topic.title}
                           </Card.Title>
-                          <span className="font-mono text-sm tabular-nums text-[var(--muted)] shrink-0">
-                            {topic.targetMet}/{topic.totalActive}
-                          </span>
+                          <Chip size="sm" variant="soft" color="default" className="shrink-0">
+                            <Chip.Label className="font-mono tabular-nums">
+                              {topic.targetMet}/{topic.totalActive}
+                            </Chip.Label>
+                          </Chip>
                         </Card.Header>
 
-                        <Card.Content className="p-0 flex flex-col gap-4">
+                        <Card.Content className="gap-4">
                           <ProgressBar
                             value={pct}
                             aria-label={`${topic.title}进度 ${topic.targetMet}/${topic.totalActive}`}
                             color="accent"
                             size="sm"
                           >
-                            <ProgressBar.Track className="h-2 rounded-full bg-[var(--surface-tertiary)] overflow-hidden">
-                              <ProgressBar.Fill className="h-full bg-[var(--accent)]" />
+                            <ProgressBar.Track>
+                              <ProgressBar.Fill />
                             </ProgressBar.Track>
                           </ProgressBar>
 
@@ -191,21 +180,21 @@ export function HomePage() {
                             {nextNode ? (
                               <div className="flex items-center gap-2 min-w-0">
                                 <Chip size="sm" color="accent" variant="soft">
-                                  <Chip.Label className="font-mono text-xs font-normal">
+                                  <Chip.Label className="font-mono">
                                     {nextNode.code}
                                   </Chip.Label>
                                 </Chip>
-                                <span className="text-sm text-[var(--foreground)] truncate">
+                                <span className="text-sm text-foreground truncate">
                                   {nextNode.title}
                                 </span>
                               </div>
                             ) : (
-                              <span className="text-sm text-[var(--muted)]">
+                              <span className="text-sm text-muted">
                                 全部主线节点已完成
                               </span>
                             )}
                             <ArrowRight
-                              className="size-4 shrink-0 text-[var(--muted)]"
+                              className="size-4 shrink-0 text-muted"
                               aria-hidden="true"
                             />
                           </div>

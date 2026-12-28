@@ -7,9 +7,13 @@ import {
   Label,
   Radio,
   RadioGroup,
+  ScrollShadow,
+  Separator,
   Spinner,
+  Surface,
   TextArea,
   TextField,
+  Tooltip,
 } from "@heroui/react";
 import { ChevronDown, PenLine, Send } from "lucide-react";
 import type { QuizWidget as QuizWidgetType } from "@shared/types";
@@ -74,143 +78,148 @@ export function QuizWidget({
 
   return (
     <div className="flex-1 min-h-0 flex flex-col">
-      <div className="shrink-0 px-4 py-2 border-b border-[var(--separator)] bg-[var(--surface-secondary)] flex items-center justify-between gap-2">
+      <div className="shrink-0 px-4 py-2 border-b border-separator bg-surface-secondary flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Chip size="sm" variant="soft" color="accent">
-            <Chip.Label className="text-xs font-normal">
-              {getLevelLabel(widget.data.targetLevel)}测试
-            </Chip.Label>
+            <Chip.Label>{getLevelLabel(widget.data.targetLevel)}测试</Chip.Label>
           </Chip>
           <Chip
             size="sm"
             variant="soft"
             color={widget.data.status === "graded" ? "success" : "default"}
           >
-            <Chip.Label className="text-xs font-normal">{statusLabel}</Chip.Label>
+            <Chip.Label>{statusLabel}</Chip.Label>
           </Chip>
         </div>
 
-        <Button
-          isIconOnly
-          size="sm"
-          variant="ghost"
-          aria-label="在白板手绘推导"
-          onPress={() => onStartDrawing(widget.data.linkedSketchWidgetId)}
-          className="h-8 w-8 min-w-8"
-        >
-          <PenLine className="size-4" aria-hidden="true" />
-        </Button>
-      </div>
-
-      <div className="flex-1 min-h-0 overflow-y-auto p-4 flex flex-col gap-6 select-text">
-        {widget.data.instructions ? (
-          <RichMarkdown markdown={widget.data.instructions} slug={slug} />
-        ) : null}
-
-        {widget.data.questions.map((q, index) => (
-          <div
-            key={q.id}
-            className="flex flex-col gap-2 pb-4 border-b border-[var(--separator)] last:border-b-0 last:pb-0"
+        <Tooltip delay={400}>
+          <Button
+            isIconOnly
+            size="sm"
+            variant="ghost"
+            aria-label="在白板手绘推导"
+            onPress={() => onStartDrawing(widget.data.linkedSketchWidgetId)}
           >
-            <div className="text-sm font-medium text-[var(--foreground)] flex items-start gap-2">
-              <span className="font-mono text-xs text-[var(--muted)] shrink-0 mt-0">
-                {index + 1}.
-              </span>
-              <div className="min-w-0 flex-1">
-                <RichMarkdown markdown={q.prompt} slug={slug} />
-              </div>
-            </div>
-
-            {q.type === "choice" && q.options && q.options.length > 0 ? (
-              <RadioGroup
-                value={answers[q.id] ?? ""}
-                onChange={(val) => handleAnswerChange(q.id, val)}
-                className="flex flex-col gap-2 mt-2"
-              >
-                <Label className="sr-only">选择第 {index + 1} 题答案</Label>
-                {q.options.map((opt) => (
-                  <Radio key={opt} value={opt}>
-                    <Radio.Content className="flex items-center gap-2 py-2">
-                      <Radio.Control>
-                        <Radio.Indicator />
-                      </Radio.Control>
-                      <Label className="text-sm font-normal text-[var(--foreground)]">
-                        <RichMarkdown markdown={opt} slug={slug} inline />
-                      </Label>
-                    </Radio.Content>
-                  </Radio>
-                ))}
-              </RadioGroup>
-            ) : (
-              <TextField
-                fullWidth
-                value={answers[q.id] ?? ""}
-                onChange={(val) => handleAnswerChange(q.id, val)}
-                className="mt-2"
-              >
-                <Label className="text-xs font-medium text-[var(--muted)] mb-2 block">
-                  第 {index + 1} 题作答
-                </Label>
-                <TextArea
-                  rows={q.type === "derivation" ? 4 : 3}
-                  placeholder={
-                    q.type === "derivation"
-                      ? "写下关键推导结论，也可直接在白板手绘"
-                      : "输入你的答案"
-                  }
-                  className="text-sm"
-                />
-              </TextField>
-            )}
-
-            {q.hint ? (
-              <Disclosure className="mt-2">
-                <Disclosure.Heading className="m-0">
-                  <Disclosure.Trigger className="inline-flex items-center gap-2 text-xs text-[var(--muted)] hover:text-[var(--foreground)] py-2">
-                    <span>查看提示</span>
-                    <Disclosure.Indicator>
-                      <ChevronDown className="size-4" aria-hidden="true" />
-                    </Disclosure.Indicator>
-                  </Disclosure.Trigger>
-                </Disclosure.Heading>
-                <Disclosure.Content>
-                  <Disclosure.Body className="rounded-lg bg-[var(--surface-secondary)] p-4 text-xs text-[var(--muted)]">
-                    <RichMarkdown markdown={q.hint} slug={slug} />
-                  </Disclosure.Body>
-                </Disclosure.Content>
-              </Disclosure>
-            ) : null}
-          </div>
-        ))}
-
-        {widget.data.feedback ? (
-          <Alert status="accent" className="p-4">
-            <Alert.Content>
-              <Alert.Title className="text-sm font-medium mb-2">评阅反馈</Alert.Title>
-              <Alert.Description>
-                <RichMarkdown markdown={widget.data.feedback} slug={slug} />
-              </Alert.Description>
-            </Alert.Content>
-          </Alert>
-        ) : null}
-
-        {validationError ? (
-          <Alert status="danger" className="p-4">
-            <Alert.Content>
-              <Alert.Description className="text-xs">{validationError}</Alert.Description>
-            </Alert.Content>
-          </Alert>
-        ) : null}
+            <PenLine className="size-4" aria-hidden="true" />
+          </Button>
+          <Tooltip.Content>
+            <p>在白板手绘推导</p>
+          </Tooltip.Content>
+        </Tooltip>
       </div>
 
-      <div className="shrink-0 p-4 border-t border-[var(--separator)] bg-[var(--surface)] flex items-center justify-end gap-2">
+      <ScrollShadow className="flex-1 min-h-0 p-4 select-text">
+        <div className="flex flex-col gap-6">
+          {widget.data.instructions ? (
+            <RichMarkdown markdown={widget.data.instructions} slug={slug} />
+          ) : null}
+
+          {widget.data.questions.map((q, index) => (
+            <div key={q.id} className="flex flex-col gap-2">
+              {index > 0 ? <Separator className="mb-2" /> : null}
+              <div className="text-sm font-medium text-foreground flex items-start gap-2">
+                <span className="font-mono text-xs text-muted shrink-0">
+                  {index + 1}.
+                </span>
+                <div className="min-w-0 flex-1">
+                  <RichMarkdown markdown={q.prompt} slug={slug} />
+                </div>
+              </div>
+
+              {q.type === "choice" && q.options && q.options.length > 0 ? (
+                <RadioGroup
+                  value={answers[q.id] ?? ""}
+                  onChange={(val) => handleAnswerChange(q.id, val)}
+                  className="mt-2"
+                >
+                  <Label className="sr-only">选择第 {index + 1} 题答案</Label>
+                  {q.options.map((opt) => (
+                    <Radio key={opt} value={opt}>
+                      <Radio.Content>
+                        <Radio.Control>
+                          <Radio.Indicator />
+                        </Radio.Control>
+                        <span className="text-sm font-normal text-foreground">
+                          <RichMarkdown markdown={opt} slug={slug} inline />
+                        </span>
+                      </Radio.Content>
+                    </Radio>
+                  ))}
+                </RadioGroup>
+              ) : (
+                <TextField
+                  fullWidth
+                  value={answers[q.id] ?? ""}
+                  onChange={(val) => handleAnswerChange(q.id, val)}
+                  className="mt-2"
+                >
+                  <Label className="text-xs font-medium text-muted">
+                    第 {index + 1} 题作答
+                  </Label>
+                  <TextArea
+                    variant="secondary"
+                    rows={q.type === "derivation" ? 4 : 3}
+                    placeholder={
+                      q.type === "derivation"
+                        ? "写下关键推导结论，也可直接在白板手绘"
+                        : "输入你的答案"
+                    }
+                  />
+                </TextField>
+              )}
+
+              {q.hint ? (
+                <Disclosure className="mt-2">
+                  <Disclosure.Heading className="m-0">
+                    <Button slot="trigger" size="sm" variant="ghost">
+                      <span className="text-xs">查看提示</span>
+                      <Disclosure.Indicator>
+                        <ChevronDown className="size-4" aria-hidden="true" />
+                      </Disclosure.Indicator>
+                    </Button>
+                  </Disclosure.Heading>
+                  <Disclosure.Content>
+                    <Disclosure.Body className="pt-2">
+                      <Surface variant="secondary" className="rounded-2xl p-4 text-xs text-muted">
+                        <RichMarkdown markdown={q.hint} slug={slug} />
+                      </Surface>
+                    </Disclosure.Body>
+                  </Disclosure.Content>
+                </Disclosure>
+              ) : null}
+            </div>
+          ))}
+
+          {widget.data.feedback ? (
+            <Alert status="accent">
+              <Alert.Indicator />
+              <Alert.Content>
+                <Alert.Title>评阅反馈</Alert.Title>
+                <Alert.Description>
+                  <RichMarkdown markdown={widget.data.feedback} slug={slug} />
+                </Alert.Description>
+              </Alert.Content>
+            </Alert>
+          ) : null}
+
+          {validationError ? (
+            <Alert status="danger">
+              <Alert.Indicator />
+              <Alert.Content>
+                <Alert.Description className="text-xs">{validationError}</Alert.Description>
+              </Alert.Content>
+            </Alert>
+          ) : null}
+        </div>
+      </ScrollShadow>
+
+      <div className="shrink-0 p-4 border-t border-separator bg-surface flex items-center justify-end gap-2">
         <Button
           variant="primary"
-          size="md"
           isPending={isSubmitting}
           isDisabled={isSubmitting}
           onPress={() => void handleSubmit()}
-          className="h-12 px-6 text-sm font-medium w-full xs:w-auto"
+          className="w-full xs:w-auto"
         >
           {isSubmitting ? (
             <Spinner size="sm" color="current" />

@@ -8,8 +8,9 @@ import {
   Label,
   Skeleton,
   Spinner,
-  Surface,
-  buttonVariants,
+  Tabs,
+  Toolbar,
+  Tooltip,
   toast,
 } from "@heroui/react";
 import {
@@ -173,6 +174,7 @@ export function WorkspacePage() {
   const pendingSaveBoardRef = useRef<BoardState | null>(null);
   const highlightTimerRef = useRef<number | null>(null);
   const penIdleTimerRef = useRef<number | null>(null);
+  const saveChainRef = useRef<Promise<void>>(Promise.resolve());
   const focusSeqRef = useRef<number>(0);
   const autoStartedRef = useRef(false);
   const inkUndoStackRef = useRef<InkGroupWidgetType[][]>([]);
@@ -210,6 +212,13 @@ export function WorkspacePage() {
       setWorkspace(res);
       setBoard(res.board);
       const visible = res.board.widgets.filter((w) => !w.collapsed);
+      const loadedTeaching = visible.filter(isTeachingWidget);
+      if (
+        loadedTeaching.length > 0 &&
+        loadedTeaching.every((w) => w.data.masteryStatus === "understood")
+      ) {
+        setAutoTestDismissedSig(loadedTeaching.map((w) => w.id).sort().join(","));
+      }
       const chatWidget = visible.find((w) => w.type === "ai-chat");
       setActiveMobileWidgetId(
         (prev) =>
@@ -275,36 +284,49 @@ export function WorkspacePage() {
   }, []);
 
   const commitBoardToServer = useCallback(
-    async (snapshot: BoardState) => {
-      if (!slug || !nodeId) return;
-      try {
-        const expectedRevision = boardRef.current?.revision ?? snapshot.revision;
-        const res = await api.updateBoard(slug, nodeId, {
-          expectedRevision,
-          viewport: snapshot.viewport,
-          widgets: snapshot.widgets,
-        });
-        setBoard((curr) =>
-          curr
-            ? {
-                ...curr,
-                revision: res.board.revision,
-                updatedAt: res.board.updatedAt,
-              }
-            : res.board,
-        );
-      } catch (err) {
-        if (
-          err instanceof ApiError &&
-          err.status === 409 &&
-          typeof err.body === "object" &&
-          err.body !== null &&
-          "board" in err.body
-        ) {
-          const latest = (err.body as { board: BoardState }).board;
-          setBoard(latest);
+    (snapshot: BoardState): Promise<void> => {
+      if (!slug || !nodeId) return Promise.resolve();
+      const run = async () => {
+        try {
+          const expectedRevision = boardRef.current?.revision ?? snapshot.revision;
+          const res = await api.updateBoard(slug, nodeId, {
+            expectedRevision,
+            viewport: snapshot.viewport,
+            widgets: snapshot.widgets,
+          });
+          if (boardRef.current) {
+            boardRef.current = {
+              ...boardRef.current,
+              revision: res.board.revision,
+              updatedAt: res.board.updatedAt,
+            };
+          }
+          setBoard((curr) =>
+            curr
+              ? {
+                  ...curr,
+                  revision: res.board.revision,
+                  updatedAt: res.board.updatedAt,
+                }
+              : res.board,
+          );
+        } catch (err) {
+          if (
+            err instanceof ApiError &&
+            err.status === 409 &&
+            typeof err.body === "object" &&
+            err.body !== null &&
+            "board" in err.body
+          ) {
+            const latest = (err.body as { board: BoardState }).board;
+            boardRef.current = latest;
+            setBoard(latest);
+          }
         }
-      }
+      };
+      const chained = saveChainRef.current.then(run, run);
+      saveChainRef.current = chained;
+      return chained;
     },
     [slug, nodeId],
   );
@@ -743,6 +765,7 @@ export function WorkspacePage() {
       allUnderstood &&
       !hasActiveQuiz &&
       !isStreaming &&
+      !board?.pendingArchive &&
       autoTestDismissedSig !== teachingSignature &&
       autoTestTriggeredSig !== teachingSignature;
 
@@ -769,6 +792,7 @@ export function WorkspacePage() {
     allUnderstood,
     hasActiveQuiz,
     isStreaming,
+    board?.pendingArchive,
     autoTestDismissedSig,
     autoTestTriggeredSig,
     teachingSignature,
@@ -1503,9 +1527,30 @@ export function WorkspacePage() {
   const handleTelemetry = useCallback(
     (widgetId: string, state: Record<string, unknown>) => {
       if (!slug || !nodeId) return;
-      void api.sendWidgetTelemetry(slug, nodeId, { widgetId, state }).catch(() => {
-        // ignore transient telemetry failure
-      });
+      const run = async () => {
+        try {
+          const res = await api.sendWidgetTelemetry(slug, nodeId, { widgetId, state });
+          if (boardRef.current && res.board.revision > boardRef.current.revision) {
+            boardRef.current = {
+              ...boardRef.current,
+              revision: res.board.revision,
+              updatedAt: res.board.updatedAt,
+            };
+          }
+          setBoard((curr) =>
+            curr && res.board.revision > curr.revision
+              ? {
+                  ...curr,
+                  revision: res.board.revision,
+                  updatedAt: res.board.updatedAt,
+                }
+              : curr,
+          );
+        } catch {
+          // ignore transient telemetry failure
+        }
+      };
+      saveChainRef.current = saveChainRef.current.then(run, run);
     },
     [slug, nodeId],
   );
@@ -1645,21 +1690,20 @@ export function WorkspacePage() {
 
     return (
       <Dropdown>
-        <Dropdown.Trigger
+        <Button
+          isIconOnly
+          size="sm"
+          variant={status === "understood" ? "secondary" : "ghost"}
           aria-label={ariaLabel}
           data-mastery-trigger={widget.id}
           data-mastery-status={status}
-          className={`${buttonVariants({
-            variant: status === "understood" ? "secondary" : "ghost",
-            size: "sm",
-            isIconOnly: true,
-          })} h-8 w-8 min-w-8 ${
+          className={
             status === "understood"
-              ? "bg-[var(--success-soft)] text-[var(--success)]"
+              ? "bg-success-soft text-success-soft-foreground"
               : status === "confused"
-                ? "text-[var(--warning)]"
-                : "text-[var(--muted)]"
-          }`}
+                ? "text-warning"
+                : "text-muted"
+          }
         >
           {isClarifying ? (
             <Spinner size="sm" color="accent" />
@@ -1670,8 +1714,8 @@ export function WorkspacePage() {
           ) : (
             <Circle className="size-4" aria-hidden="true" />
           )}
-        </Dropdown.Trigger>
-        <Dropdown.Popover placement="bottom end">
+        </Button>
+        <Dropdown.Popover placement="bottom end" className="min-w-32">
           <Dropdown.Menu
             onAction={(key) => {
               const id = String(key);
@@ -1681,17 +1725,14 @@ export function WorkspacePage() {
           >
             <Dropdown.Item id="understood" textValue="懂了">
               <span className="flex items-center gap-2">
-                <Check className="size-4 text-[var(--success)]" aria-hidden="true" />
-                <Label className="text-sm font-normal">懂了</Label>
+                <Check className="size-4 text-success" aria-hidden="true" />
+                <Label>懂了</Label>
               </span>
             </Dropdown.Item>
             <Dropdown.Item id="confused" textValue="没懂">
               <span className="flex items-center gap-2">
-                <HelpCircle
-                  className="size-4 text-[var(--warning)]"
-                  aria-hidden="true"
-                />
-                <Label className="text-sm font-normal">没懂</Label>
+                <HelpCircle className="size-4 text-warning" aria-hidden="true" />
+                <Label>没懂</Label>
               </span>
             </Dropdown.Item>
           </Dropdown.Menu>
@@ -1803,17 +1844,10 @@ export function WorkspacePage() {
   // Consolidated top bar overflow Dropdown (zero sprawling text buttons!)
   const headerActions = workspace ? (
     <Dropdown>
-      <Dropdown.Trigger
-        aria-label="学习操作菜单"
-        className={`${buttonVariants({
-          variant: "ghost",
-          size: "sm",
-          isIconOnly: true,
-        })} h-10 w-10 min-w-10`}
-      >
+      <Button isIconOnly variant="ghost" size="sm" aria-label="学习操作菜单">
         <MoreHorizontal className="size-4" aria-hidden="true" />
-      </Dropdown.Trigger>
-      <Dropdown.Popover placement="bottom end">
+      </Button>
+      <Dropdown.Popover placement="bottom end" className="min-w-44">
         <Dropdown.Menu
           onAction={(key) => {
             const id = String(key);
@@ -1824,16 +1858,16 @@ export function WorkspacePage() {
           }}
         >
           <Dropdown.Item id="start-test" textValue="开始测试">
-            <Label className="text-sm font-normal">开始测试</Label>
+            <Label>开始测试</Label>
           </Dropdown.Item>
           {isCompletedNode && workspace.node.effectiveLevel < 3 ? (
             <Dropdown.Item id="advanced" textValue="挑战进阶">
-              <Label className="text-sm font-normal">挑战进阶</Label>
+              <Label>挑战进阶</Label>
             </Dropdown.Item>
           ) : null}
           {isCompletedNode ? (
             <Dropdown.Item id="review" textValue="复习测试">
-              <Label className="text-sm font-normal">复习测试</Label>
+              <Label>复习测试</Label>
             </Dropdown.Item>
           ) : null}
           {collapsedWidgets.length > 0 ? (
@@ -1841,9 +1875,7 @@ export function WorkspacePage() {
               id="collapsed"
               textValue={`查看已替换旧卡（${collapsedWidgets.length}）`}
             >
-              <Label className="text-sm font-normal">
-                查看已替换旧卡（{collapsedWidgets.length}）
-              </Label>
+              <Label>查看已替换旧卡（{collapsedWidgets.length}）</Label>
             </Dropdown.Item>
           ) : null}
         </Dropdown.Menu>
@@ -1915,22 +1947,18 @@ export function WorkspacePage() {
           aria-label="正在加载学习工作区"
         >
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <Skeleton className="h-96 w-full rounded-xl" />
-            <Skeleton className="h-96 w-full rounded-xl" />
+            <Skeleton className="h-96 w-full rounded-3xl" />
+            <Skeleton className="h-96 w-full rounded-3xl" />
           </div>
         </div>
       ) : error ? (
-        <Alert status="danger" className="p-6 rounded-xl">
+        <Alert status="danger">
+          <Alert.Indicator />
           <Alert.Content className="flex flex-col gap-4">
-            <Alert.Title className="text-base font-medium">无法加载节点工作区</Alert.Title>
-            <Alert.Description className="text-sm">{error}</Alert.Description>
+            <Alert.Title>无法加载节点工作区</Alert.Title>
+            <Alert.Description>{error}</Alert.Description>
             <div>
-              <Button
-                variant="primary"
-                size="md"
-                onPress={() => void loadWorkspace()}
-                className="h-12 px-6 text-sm font-medium"
-              >
+              <Button variant="primary" onPress={() => void loadWorkspace()}>
                 <RefreshCw className="size-4" aria-hidden="true" />
                 <span>重新加载</span>
               </Button>
@@ -2039,57 +2067,62 @@ export function WorkspacePage() {
               )}
             </InfiniteBoard>
           ) : (
-            /* <768px (320px–767px): Clean Mobile Component Switcher, NO whiteboard */
+            /* <768px (320px–767px): Clean Mobile Component Switcher using HeroUI Tabs */
             <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
-              <div
-                role="group"
-                aria-label="学习组件切换"
-                className="shrink-0 h-14 px-2 border-b border-[var(--border)] bg-[var(--surface)] flex items-center gap-2 overflow-x-auto"
-              >
-                {visibleWidgets.map((w) => {
-                  const selected = activeMobileWidget?.id === w.id;
-                  const isNew = mobileNewWidgetIds.has(w.id);
-                  return (
-                    <Button
-                      key={w.id}
-                      aria-pressed={selected}
-                      size="sm"
-                      variant={selected ? "primary" : "secondary"}
-                      onPress={() => {
-                        setActiveMobileWidgetId(w.id);
-                        if (isNew) {
-                          setMobileNewWidgetIds((curr) => {
-                            const next = new Set(curr);
-                            next.delete(w.id);
-                            return next;
-                          });
-                        }
-                      }}
-                      className="h-10 px-4 text-xs font-medium shrink-0"
-                    >
-                      <span className="max-w-32 truncate">
-                        {w.title || getWidgetTypeLabel(w.type)}
-                      </span>
-                      {isNew ? (
-                        <span
-                          className="h-2 w-2 rounded-full bg-[var(--accent)] shrink-0"
-                          aria-label="有新内容"
-                        />
-                      ) : null}
-                    </Button>
-                  );
-                })}
-
-                <Button
-                  isIconOnly
-                  size="sm"
-                  variant="outline"
-                  aria-label="新建手绘笔记"
-                  onPress={handleAddMobileInk}
-                  className="h-10 w-10 min-w-10 shrink-0"
+              <div className="shrink-0 px-2 py-2 border-b border-separator bg-surface flex items-center gap-2">
+                <Tabs
+                  selectedKey={activeMobileWidget?.id ?? ""}
+                  onSelectionChange={(key) => {
+                    const nextId = String(key);
+                    setActiveMobileWidgetId(nextId);
+                    if (mobileNewWidgetIds.has(nextId)) {
+                      setMobileNewWidgetIds((curr) => {
+                        const next = new Set(curr);
+                        next.delete(nextId);
+                        return next;
+                      });
+                    }
+                  }}
+                  className="flex-1 min-w-0"
                 >
-                  <PenLine className="size-4" aria-hidden="true" />
-                </Button>
+                  <Tabs.ListContainer>
+                    <Tabs.List aria-label="学习组件切换">
+                      {visibleWidgets.map((w) => {
+                        const isNew = mobileNewWidgetIds.has(w.id);
+                        return (
+                          <Tabs.Tab key={w.id} id={w.id} className="w-auto shrink-0">
+                            <span className="max-w-32 truncate">
+                              {w.title || getWidgetTypeLabel(w.type)}
+                            </span>
+                            {isNew ? (
+                              <span
+                                className="ms-2 h-2 w-2 rounded-full bg-accent shrink-0"
+                                aria-label="有新内容"
+                              />
+                            ) : null}
+                            <Tabs.Indicator />
+                          </Tabs.Tab>
+                        );
+                      })}
+                    </Tabs.List>
+                  </Tabs.ListContainer>
+                </Tabs>
+
+                <Tooltip delay={400}>
+                  <Button
+                    isIconOnly
+                    size="sm"
+                    variant="secondary"
+                    aria-label="新建手绘笔记"
+                    onPress={handleAddMobileInk}
+                    className="shrink-0"
+                  >
+                    <PenLine className="size-4" aria-hidden="true" />
+                  </Button>
+                  <Tooltip.Content>
+                    <p>新建手绘笔记</p>
+                  </Tooltip.Content>
+                </Tooltip>
               </div>
 
               <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
@@ -2124,7 +2157,7 @@ export function WorkspacePage() {
             </div>
           )}
 
-          {/* Sleek floating 3-second auto-test countdown bar when all teaching widgets are understood */}
+          {/* Sleek floating 3-second auto-test countdown bar using HeroUI Toolbar */}
           {countdownSec !== null ? (
             <div
               role="status"
@@ -2132,37 +2165,34 @@ export function WorkspacePage() {
               data-auto-test-banner="true"
               className="absolute bottom-16 md:bottom-20 left-1/2 -translate-x-1/2 z-30 max-w-[calc(100%-32px)]"
             >
-              <Surface
-                variant="default"
-                className="rounded-xl border border-[var(--success)] bg-[var(--surface)] px-4 py-2 flex flex-wrap items-center justify-center gap-4"
+              <Toolbar
+                isAttached
+                aria-label="自动开始测试提示"
+                className="px-4 py-2 ring-1 ring-success/40"
               >
-                <span className="text-sm font-medium text-[var(--foreground)]">
+                <span className="text-sm font-medium text-foreground whitespace-nowrap">
                   已全部看懂 ·{" "}
                   <span className="font-mono tabular-nums">{countdownSec}</span>{" "}
                   秒后自动开始测试
                 </span>
-                <div className="flex items-center gap-2">
-                  <Button
-                    size="sm"
-                    variant="primary"
-                    onPress={() => void handleStartTest()}
-                    className="h-8 px-4 text-xs font-medium"
-                  >
-                    立即开始
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onPress={() => {
-                      setAutoTestDismissedSig(teachingSignature);
-                      setCountdownSec(null);
-                    }}
-                    className="h-8 px-2 text-xs font-normal"
-                  >
-                    先等等
-                  </Button>
-                </div>
-              </Surface>
+                <Button
+                  size="sm"
+                  variant="primary"
+                  onPress={() => void handleStartTest()}
+                >
+                  立即开始
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onPress={() => {
+                    setAutoTestDismissedSig(teachingSignature);
+                    setCountdownSec(null);
+                  }}
+                >
+                  先等等
+                </Button>
+              </Toolbar>
             </div>
           ) : null}
         </div>

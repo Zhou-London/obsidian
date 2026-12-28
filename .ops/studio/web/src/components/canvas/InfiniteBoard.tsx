@@ -1,5 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Button, Dropdown, Label, Surface, buttonVariants } from "@heroui/react";
+import {
+  Button,
+  ButtonGroup,
+  Dropdown,
+  Label,
+  Separator,
+  Toolbar,
+  Tooltip,
+} from "@heroui/react";
 import { getStroke } from "perfect-freehand";
 import { MessageSquare, Minus, MoreHorizontal, Plus } from "lucide-react";
 import type { BoardViewport, InkGroupWidget, SketchStroke, Widget } from "@shared/types";
@@ -539,7 +547,7 @@ export function InfiniteBoard({
     });
     return {
       d: getSvgPathFromStroke(outline),
-      fill: resolveStrokeColor(liveStroke.color, theme),
+      fill: resolveStrokeColor(liveStroke.color, theme, true),
       opacity: isHighlighter ? 0.32 : 0.96,
     };
   }, [liveStroke, theme]);
@@ -625,11 +633,8 @@ export function InfiniteBoard({
               )}px, 0)`,
             }}
           >
-            <Surface
-              variant="default"
-              className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-2 py-2 flex items-center gap-2"
-            >
-              <span className="text-xs text-[var(--muted)] px-2">
+            <Toolbar isAttached aria-label="套索操作" className="px-2">
+              <span className="text-xs text-muted px-2">
                 已选 {lassoMatch.totalStrokes} 笔
               </span>
               {lassoMatch.canMerge ? (
@@ -640,7 +645,6 @@ export function InfiniteBoard({
                     onLassoMerge(lassoMatch.groupIds);
                     setLassoMatch(null);
                   }}
-                  className="h-8 px-2 text-xs font-medium"
                 >
                   合并为一组
                 </Button>
@@ -653,7 +657,6 @@ export function InfiniteBoard({
                     onLassoSplit(lassoMatch.matchedByGroup);
                     setLassoMatch(null);
                   }}
-                  className="h-8 px-2 text-xs font-medium"
                 >
                   拆分为新组件
                 </Button>
@@ -662,11 +665,10 @@ export function InfiniteBoard({
                 size="sm"
                 variant="ghost"
                 onPress={() => setLassoMatch(null)}
-                className="h-8 px-2 text-xs font-normal"
               >
                 取消
               </Button>
-            </Surface>
+            </Toolbar>
           </div>
         ) : null}
       </div>
@@ -687,69 +689,78 @@ export function InfiniteBoard({
         onClearAllInk={onClearAllInk}
       />
 
-      {/* Compact Bottom-Right Viewport Dock (icon controls + overflow Dropdown, zero text pill sprawl) */}
-      <div
-        data-board-controls
-        className="absolute bottom-4 right-4 z-20 flex items-center gap-2"
-      >
-        {onFocusChat ? (
-          <Button
-            isIconOnly
-            variant="secondary"
-            size="sm"
-            aria-label="回到对话"
-            onPress={onFocusChat}
-            className="h-10 w-10 min-w-10 border border-[var(--border)] bg-[var(--surface)]"
-          >
-            <MessageSquare className="size-4" aria-hidden="true" />
-          </Button>
-        ) : null}
+      {/* Compact Bottom-Right Viewport Dock using HeroUI Toolbar + ButtonGroup */}
+      <div data-board-controls className="absolute bottom-4 right-4 z-20">
+        <Toolbar isAttached aria-label="画布视图控制">
+          {onFocusChat ? (
+            <>
+              <Tooltip delay={400}>
+                <Button
+                  isIconOnly
+                  variant="ghost"
+                  size="sm"
+                  aria-label="回到对话"
+                  onPress={onFocusChat}
+                >
+                  <MessageSquare className="size-4" aria-hidden="true" />
+                </Button>
+                <Tooltip.Content>
+                  <p>回到对话</p>
+                </Tooltip.Content>
+              </Tooltip>
+              <Separator orientation="vertical" />
+            </>
+          ) : null}
 
-        <Surface
-          variant="default"
-          className="flex items-center gap-0 rounded-lg border border-[var(--border)] bg-[var(--surface)] p-0 overflow-hidden"
-        >
-          <Button
-            isIconOnly
-            variant="ghost"
-            size="sm"
-            aria-label="缩小画布"
-            onPress={() => stepZoom(-0.15)}
-            className="h-10 w-10 min-w-10 rounded-none"
-          >
-            <Minus className="size-4" aria-hidden="true" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            aria-label="重置缩放为100%"
-            onPress={resetZoom}
-            className="h-10 px-2 rounded-none font-mono text-xs tabular-nums"
-          >
-            {Math.round(localViewport.zoom * 100)}%
-          </Button>
-          <Button
-            isIconOnly
-            variant="ghost"
-            size="sm"
-            aria-label="放大画布"
-            onPress={() => stepZoom(0.15)}
-            className="h-10 w-10 min-w-10 rounded-none"
-          >
-            <Plus className="size-4" aria-hidden="true" />
-          </Button>
-          <Dropdown>
-            <Dropdown.Trigger
-              aria-label="画布视图操作"
-              className={`${buttonVariants({
-                variant: "ghost",
-                size: "sm",
-                isIconOnly: true,
-              })} h-10 w-10 min-w-10 rounded-none border-l border-[var(--separator)]`}
+          <ButtonGroup size="sm" variant="ghost">
+            <Tooltip delay={400}>
+              <Button
+                isIconOnly
+                size="sm"
+                variant="ghost"
+                aria-label="缩小画布"
+                onPress={() => stepZoom(-0.15)}
+              >
+                <Minus className="size-4" aria-hidden="true" />
+              </Button>
+              <Tooltip.Content>
+                <p>缩小画布</p>
+              </Tooltip.Content>
+            </Tooltip>
+
+            <Button
+              size="sm"
+              variant="ghost"
+              aria-label="重置缩放为100%"
+              onPress={resetZoom}
+              className="font-mono text-xs tabular-nums"
             >
+              {Math.round(localViewport.zoom * 100)}%
+            </Button>
+
+            <Tooltip delay={400}>
+              <Button
+                isIconOnly
+                size="sm"
+                variant="ghost"
+                aria-label="放大画布"
+                onPress={() => stepZoom(0.15)}
+              >
+                <Plus className="size-4" aria-hidden="true" />
+              </Button>
+              <Tooltip.Content>
+                <p>放大画布</p>
+              </Tooltip.Content>
+            </Tooltip>
+          </ButtonGroup>
+
+          <Separator orientation="vertical" />
+
+          <Dropdown>
+            <Button isIconOnly variant="ghost" size="sm" aria-label="画布视图操作">
               <MoreHorizontal className="size-4" aria-hidden="true" />
-            </Dropdown.Trigger>
-            <Dropdown.Popover placement="top end">
+            </Button>
+            <Dropdown.Popover placement="top end" className="min-w-44">
               <Dropdown.Menu
                 onAction={(key) => {
                   const id = String(key);
@@ -760,14 +771,14 @@ export function InfiniteBoard({
                 }}
               >
                 <Dropdown.Item id="fit" textValue="适应全部组件">
-                  <Label className="text-sm font-normal">适应全部组件</Label>
+                  <Label>适应全部组件</Label>
                 </Dropdown.Item>
                 <Dropdown.Item id="reset" textValue="重置缩放到 100%">
-                  <Label className="text-sm font-normal">重置缩放到 100%</Label>
+                  <Label>重置缩放到 100%</Label>
                 </Dropdown.Item>
                 {onFocusChat ? (
                   <Dropdown.Item id="chat" textValue="回到对话">
-                    <Label className="text-sm font-normal">回到对话</Label>
+                    <Label>回到对话</Label>
                   </Dropdown.Item>
                 ) : null}
                 {collapsedCount > 0 && onOpenCollapsed ? (
@@ -775,15 +786,13 @@ export function InfiniteBoard({
                     id="collapsed"
                     textValue={`查看已替换旧卡（${collapsedCount}）`}
                   >
-                    <Label className="text-sm font-normal">
-                      查看已替换旧卡（{collapsedCount}）
-                    </Label>
+                    <Label>查看已替换旧卡（{collapsedCount}）</Label>
                   </Dropdown.Item>
                 ) : null}
               </Dropdown.Menu>
             </Dropdown.Popover>
           </Dropdown>
-        </Surface>
+        </Toolbar>
       </div>
     </div>
   );

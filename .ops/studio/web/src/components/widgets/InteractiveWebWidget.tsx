@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import type { InteractiveWebWidget as InteractiveWebWidgetType } from "@shared/types";
+import { useTheme } from "@/lib/theme";
 
 interface InteractiveWebWidgetProps {
   widget: InteractiveWebWidgetType;
@@ -14,11 +15,27 @@ export function InteractiveWebWidget({
   onTelemetry,
   onRequestExitFullscreen,
 }: InteractiveWebWidgetProps) {
+  const { resolved: theme } = useTheme();
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const onTelemetryRef = useRef(onTelemetry);
   onTelemetryRef.current = onTelemetry;
   const onRequestExitFullscreenRef = useRef(onRequestExitFullscreen);
   onRequestExitFullscreenRef.current = onRequestExitFullscreen;
+
+  const postThemeToIframe = (targetTheme: "light" | "dark") => {
+    try {
+      iframeRef.current?.contentWindow?.postMessage(
+        { type: "studio:theme", theme: targetTheme },
+        "*",
+      );
+    } catch {
+      // ignore cross-origin postMessage errors
+    }
+  };
+
+  useEffect(() => {
+    postThemeToIframe(theme);
+  }, [theme]);
 
   useEffect(() => {
     const handleMessage = (event: MessageEvent) => {
@@ -39,7 +56,11 @@ export function InteractiveWebWidget({
         typeof payload.state === "object"
       ) {
         onTelemetryRef.current(widget.id, payload.state as Record<string, unknown>);
-      } else if (payload.type === "telemetry" && payload.payload && typeof payload.payload === "object") {
+      } else if (
+        payload.type === "telemetry" &&
+        payload.payload &&
+        typeof payload.payload === "object"
+      ) {
         onTelemetryRef.current(widget.id, payload.payload as Record<string, unknown>);
       } else if (
         typeof payload.type === "string" &&
@@ -55,9 +76,8 @@ export function InteractiveWebWidget({
     return () => window.removeEventListener("message", handleMessage);
   }, [widget.id]);
 
-  const cacheBustedUrl = widget.data.htmlUrl.includes("?")
-    ? `${widget.data.htmlUrl}&v=${widget.data.version}`
-    : `${widget.data.htmlUrl}?v=${widget.data.version}`;
+  const separator = widget.data.htmlUrl.includes("?") ? "&" : "?";
+  const cacheBustedUrl = `${widget.data.htmlUrl}${separator}v=${widget.data.version}&theme=${theme}`;
 
   return (
     <div className="flex-1 min-h-0 flex flex-col relative">
@@ -67,18 +87,16 @@ export function InteractiveWebWidget({
           title={widget.title}
           src={cacheBustedUrl}
           sandbox="allow-scripts"
-          className="w-full h-full border-0 block bg-[var(--surface)]"
+          onLoad={() => postThemeToIframe(theme)}
+          className="w-full h-full border-0 block bg-surface"
         />
         {isInteractingBoard ? (
-          <div
-            aria-hidden="true"
-            className="absolute inset-0 z-10 bg-transparent"
-          />
+          <div aria-hidden="true" className="absolute inset-0 z-10 bg-transparent" />
         ) : null}
       </div>
 
       {widget.data.telemetryUpdatedAt ? (
-        <div className="shrink-0 px-4 py-2 border-t border-[var(--separator)] bg-[var(--surface-secondary)] flex items-center justify-between gap-2 text-xs text-[var(--muted)]">
+        <div className="shrink-0 ps-4 pe-8 py-2 border-t border-separator bg-surface-secondary flex items-center justify-between gap-2 text-xs text-muted">
           <span>实验状态已同步给教练</span>
           <span className="font-mono tabular-nums">v{widget.data.version}</span>
         </div>

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Button, Dropdown, Label, Surface, buttonVariants } from "@heroui/react";
+import { Button, Dropdown, Label, Surface, Toolbar } from "@heroui/react";
 import { getStroke } from "perfect-freehand";
 import { GripHorizontal, Minimize2, MoreHorizontal } from "lucide-react";
 import type { InkGroupWidget, SketchWidgetData, WidgetLayout } from "@shared/types";
@@ -83,7 +83,7 @@ export function InkGroupFrame({
       return {
         id: st.id,
         d: getSvgPathFromStroke(outline),
-        fill: resolveStrokeColor(st.color, theme),
+        fill: resolveStrokeColor(st.color, theme, true),
         opacity: isHighlighter ? 0.32 : 0.96,
       };
     });
@@ -192,16 +192,16 @@ export function InkGroupFrame({
 
     return createPortal(
       <div
-        className="fixed inset-0 z-50 flex flex-col bg-[var(--background)] p-0 md:p-4"
+        className="fixed inset-0 z-50 flex flex-col bg-background p-0 md:p-4"
         data-widget-id={widget.id}
         data-widget-type="ink-group"
       >
         <Surface
           variant="default"
-          className="flex flex-col w-full h-full min-h-0 overflow-hidden rounded-none md:rounded-xl border border-[var(--border)] bg-[var(--surface)]"
+          className="flex flex-col w-full h-full min-h-0 overflow-hidden rounded-none md:rounded-3xl shadow-overlay"
         >
-          <div className="h-12 shrink-0 px-4 border-b border-[var(--separator)] flex items-center justify-between gap-2">
-            <span className="text-sm font-medium truncate text-[var(--foreground)]">
+          <div className="h-12 shrink-0 px-4 border-b border-separator flex items-center justify-between gap-2">
+            <span className="text-sm font-medium truncate text-foreground">
               {widget.title || "手绘笔记"}
             </span>
             <Button
@@ -209,7 +209,6 @@ export function InkGroupFrame({
               size="sm"
               aria-label="退出全屏"
               onPress={onToggleFullscreen}
-              className="h-8 px-2 text-xs font-medium"
             >
               <Minimize2 className="size-4" aria-hidden="true" />
               <span>退出全屏</span>
@@ -259,61 +258,53 @@ export function InkGroupFrame({
         isInteractiveSelect ? "cursor-pointer" : ""
       } ${
         isSelected
-          ? "rounded-lg border border-dashed border-[var(--accent)] bg-[var(--accent-soft)]/25"
+          ? "rounded-2xl border border-dashed border-accent bg-accent-soft/25"
           : ""
-      } ${isHighlighted ? "studio-widget-highlight rounded-lg" : ""}`}
+      } ${isHighlighted ? "studio-widget-highlight rounded-2xl" : ""}`}
     >
-      {/* Floating compact control bar ONLY when selected */}
+      {/* Floating HeroUI Toolbar ONLY when selected */}
       {isSelected ? (
-        <div
-          data-ink-controls
-          className="absolute -top-12 right-0 z-20 flex items-center gap-0 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2 h-10"
-        >
-          <span
-            className="inline-flex items-center justify-center h-8 w-8 text-[var(--muted)] cursor-grab active:cursor-grabbing"
-            aria-hidden="true"
-          >
-            <GripHorizontal className="size-4" />
-          </span>
-
-          <Dropdown>
-            <Dropdown.Trigger
-              aria-label="手绘更多操作"
-              className={`${buttonVariants({
-                variant: "ghost",
-                size: "sm",
-                isIconOnly: true,
-              })} h-8 w-8 min-w-8`}
+        <div data-ink-controls className="absolute -top-12 right-0 z-20">
+          <Toolbar isAttached aria-label="手绘操作" className="px-2">
+            <span
+              className="inline-flex items-center justify-center h-8 w-6 text-muted cursor-grab active:cursor-grabbing"
+              aria-hidden="true"
             >
-              <MoreHorizontal className="size-4" aria-hidden="true" />
-            </Dropdown.Trigger>
-            <Dropdown.Popover placement="bottom end">
-              <Dropdown.Menu
-                onAction={(key) => {
-                  const id = String(key);
-                  if (id === "fullscreen") onToggleFullscreen();
-                  else if (id === "split") onSplit();
-                  else if (id === "export") handleExportPng();
-                  else if (id === "delete") onRemove();
-                }}
-              >
-                <Dropdown.Item id="fullscreen" textValue="全屏编辑">
-                  <Label className="text-sm font-normal">全屏编辑</Label>
-                </Dropdown.Item>
-                {widget.data.strokes.length > 1 ? (
-                  <Dropdown.Item id="split" textValue="拆分墨迹">
-                    <Label className="text-sm font-normal">拆分墨迹</Label>
+              <GripHorizontal className="size-4" />
+            </span>
+
+            <Dropdown>
+              <Button isIconOnly size="sm" variant="ghost" aria-label="手绘更多操作">
+                <MoreHorizontal className="size-4" aria-hidden="true" />
+              </Button>
+              <Dropdown.Popover placement="bottom end" className="min-w-36">
+                <Dropdown.Menu
+                  onAction={(key) => {
+                    const id = String(key);
+                    if (id === "fullscreen") onToggleFullscreen();
+                    else if (id === "split") onSplit();
+                    else if (id === "export") handleExportPng();
+                    else if (id === "delete") onRemove();
+                  }}
+                >
+                  <Dropdown.Item id="fullscreen" textValue="全屏编辑">
+                    <Label>全屏编辑</Label>
                   </Dropdown.Item>
-                ) : null}
-                <Dropdown.Item id="export" textValue="导出图片">
-                  <Label className="text-sm font-normal">导出图片</Label>
-                </Dropdown.Item>
-                <Dropdown.Item id="delete" textValue="删除" variant="danger">
-                  <Label className="text-sm font-normal">删除</Label>
-                </Dropdown.Item>
-              </Dropdown.Menu>
-            </Dropdown.Popover>
-          </Dropdown>
+                  {widget.data.strokes.length > 1 ? (
+                    <Dropdown.Item id="split" textValue="拆分墨迹">
+                      <Label>拆分墨迹</Label>
+                    </Dropdown.Item>
+                  ) : null}
+                  <Dropdown.Item id="export" textValue="导出图片">
+                    <Label>导出图片</Label>
+                  </Dropdown.Item>
+                  <Dropdown.Item id="delete" textValue="删除" variant="danger">
+                    <Label>删除</Label>
+                  </Dropdown.Item>
+                </Dropdown.Menu>
+              </Dropdown.Popover>
+            </Dropdown>
+          </Toolbar>
         </div>
       ) : null}
 
@@ -337,7 +328,7 @@ export function InkGroupFrame({
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerUp}
-          className="absolute bottom-0 right-0 h-8 w-8 cursor-nwse-resize flex items-end justify-end p-2 text-[var(--accent)] touch-none"
+          className="absolute bottom-0 right-0 h-8 w-8 cursor-nwse-resize flex items-end justify-end p-2 text-accent touch-none"
         >
           <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
             <path

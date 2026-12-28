@@ -6,9 +6,12 @@ import {
   Disclosure,
   FieldError,
   Label,
+  ScrollShadow,
   Spinner,
+  Surface,
   TextArea,
   TextField,
+  Tooltip,
 } from "@heroui/react";
 import { ChevronDown, Mic, Send, Square, Wrench } from "lucide-react";
 import type { AiChatWidget as AiChatWidgetType } from "@shared/types";
@@ -209,104 +212,120 @@ export function AiChatWidget({
   return (
     <div className="flex flex-col h-full min-h-0">
       {/* Messages feed */}
-      <div className="flex-1 min-h-0 overflow-y-auto p-4 flex flex-col gap-4 select-text">
-        {messages.length === 0 ? (
-          <div className="flex-1 flex flex-col items-center justify-center gap-4 text-center py-8">
-            <p className="text-sm text-[var(--muted)] m-0">
-              等待教练准备讲解，或直接提问开始。
-            </p>
-          </div>
-        ) : (
-          messages.map((msg) => {
-            const isUser = msg.role === "user";
-            const tools = msg.toolEvents ?? [];
-            const runningTool = tools.find((t) => t.status === "running");
+      <ScrollShadow className="flex-1 min-h-0 p-4 select-text">
+        <div className="flex flex-col gap-4">
+          {messages.length === 0 ? (
+            <div className="flex flex-col items-center justify-center gap-4 text-center py-8">
+              <p className="text-sm text-muted m-0">
+                等待教练准备讲解，或直接提问开始。
+              </p>
+            </div>
+          ) : (
+            messages.map((msg) => {
+              const isUser = msg.role === "user";
+              const tools = msg.toolEvents ?? [];
+              const runningTool = tools.find((t) => t.status === "running");
 
-            return (
-              <div
-                key={msg.id}
-                className={`flex flex-col gap-2 ${isUser ? "items-end" : "items-start"}`}
-              >
-                {!isUser && tools.length > 0 ? (
-                  <Disclosure className="w-full max-w-full">
-                    <Disclosure.Heading className="m-0">
-                      <Disclosure.Trigger className="inline-flex items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface-secondary)] px-2 py-2 text-xs font-normal text-[var(--muted)] hover:text-[var(--foreground)] studio-motion">
-                        {runningTool ? (
-                          <Spinner size="sm" color="accent" />
-                        ) : (
-                          <Wrench className="size-4 shrink-0" aria-hidden="true" />
-                        )}
-                        <span className="truncate">
-                          {runningTool
-                            ? runningTool.label
-                            : `已完成 ${tools.length} 项白板操作`}
-                        </span>
-                        <Disclosure.Indicator>
-                          <ChevronDown className="size-4" aria-hidden="true" />
-                        </Disclosure.Indicator>
-                      </Disclosure.Trigger>
-                    </Disclosure.Heading>
-                    <Disclosure.Content>
-                      <Disclosure.Body className="mt-2 rounded-lg border border-[var(--border)] bg-[var(--surface-secondary)] p-2 flex flex-col gap-2">
-                        {tools.map((tool) => (
-                          <div
-                            key={tool.id}
-                            className="flex items-center justify-between gap-2 text-xs text-[var(--muted)]"
-                          >
-                            <span className="truncate">{tool.label}</span>
-                            <Chip
-                              size="sm"
-                              variant="soft"
-                              color={
-                                tool.status === "completed"
-                                  ? "success"
-                                  : tool.status === "failed"
-                                    ? "danger"
-                                    : "accent"
-                              }
-                            >
-                              <Chip.Label className="text-xs font-normal">
-                                {tool.status === "completed"
-                                  ? "完成"
-                                  : tool.status === "failed"
-                                    ? "失败"
-                                    : "进行中"}
-                              </Chip.Label>
-                            </Chip>
-                          </div>
-                        ))}
-                      </Disclosure.Body>
-                    </Disclosure.Content>
-                  </Disclosure>
-                ) : null}
-
+              return (
                 <div
-                  className={
-                    isUser
-                      ? "max-w-[85%] rounded-xl bg-[var(--surface-secondary)] border border-[var(--border)] px-4 py-2 text-sm text-[var(--foreground)]"
-                      : "w-full text-sm text-[var(--foreground)]"
-                  }
+                  key={msg.id}
+                  className={`flex flex-col gap-2 ${isUser ? "items-end" : "items-start"}`}
                 >
-                  {msg.text ? (
-                    <RichMarkdown markdown={msg.text} slug={slug} />
-                  ) : msg.streaming ? (
-                    <div className="flex items-center gap-2 text-sm text-[var(--muted)]">
-                      <Spinner size="sm" color="accent" />
-                      <span>正在思考与整理白板...</span>
-                    </div>
+                  {!isUser && tools.length > 0 ? (
+                    <Disclosure className="w-full max-w-full">
+                      <Disclosure.Heading className="m-0">
+                        <Button
+                          slot="trigger"
+                          size="sm"
+                          variant="tertiary"
+                          className="max-w-full"
+                        >
+                          {runningTool ? (
+                            <Spinner size="sm" color="accent" />
+                          ) : (
+                            <Wrench className="size-4 shrink-0" aria-hidden="true" />
+                          )}
+                          <span className="truncate text-xs">
+                            {runningTool
+                              ? runningTool.label
+                              : `已完成 ${tools.length} 项白板操作`}
+                          </span>
+                          <Disclosure.Indicator>
+                            <ChevronDown className="size-4" aria-hidden="true" />
+                          </Disclosure.Indicator>
+                        </Button>
+                      </Disclosure.Heading>
+                      <Disclosure.Content>
+                        <Disclosure.Body className="pt-2">
+                          <Surface
+                            variant="secondary"
+                            className="rounded-2xl p-2 flex flex-col gap-2"
+                          >
+                            {tools.map((tool) => (
+                              <div
+                                key={tool.id}
+                                className="flex items-center justify-between gap-2 px-2 text-xs text-muted"
+                              >
+                                <span className="truncate">{tool.label}</span>
+                                <Chip
+                                  size="sm"
+                                  variant="soft"
+                                  color={
+                                    tool.status === "completed"
+                                      ? "success"
+                                      : tool.status === "failed"
+                                        ? "danger"
+                                        : "accent"
+                                  }
+                                >
+                                  <Chip.Label>
+                                    {tool.status === "completed"
+                                      ? "完成"
+                                      : tool.status === "failed"
+                                        ? "失败"
+                                        : "进行中"}
+                                  </Chip.Label>
+                                </Chip>
+                              </div>
+                            ))}
+                          </Surface>
+                        </Disclosure.Body>
+                      </Disclosure.Content>
+                    </Disclosure>
                   ) : null}
+
+                  {isUser ? (
+                    <Surface
+                      variant="secondary"
+                      className="max-w-[85%] rounded-2xl px-4 py-2 text-sm text-foreground"
+                    >
+                      <RichMarkdown markdown={msg.text} slug={slug} />
+                    </Surface>
+                  ) : (
+                    <div className="w-full text-sm text-foreground">
+                      {msg.text ? (
+                        <RichMarkdown markdown={msg.text} slug={slug} />
+                      ) : msg.streaming ? (
+                        <div className="flex items-center gap-2 text-sm text-muted">
+                          <Spinner size="sm" color="accent" />
+                          <span>正在思考与整理白板...</span>
+                        </div>
+                      ) : null}
+                    </div>
+                  )}
                 </div>
-              </div>
-            );
-          })
-        )}
-        <div ref={scrollEndRef} />
-      </div>
+              );
+            })
+          )}
+          <div ref={scrollEndRef} />
+        </div>
+      </ScrollShadow>
 
       {/* Input area with external Label and instant validation */}
-      <div className="shrink-0 p-4 border-t border-[var(--separator)] bg-[var(--surface)] flex flex-col gap-2">
+      <div className="shrink-0 p-4 border-t border-separator bg-surface flex flex-col gap-2">
         {voiceError ? (
-          <Alert status="danger" className="p-2">
+          <Alert status="danger">
+            <Alert.Indicator />
             <Alert.Content>
               <Alert.Description className="text-xs">{voiceError}</Alert.Description>
             </Alert.Content>
@@ -322,11 +341,10 @@ export function AiChatWidget({
             if (inputError && val.trim()) setInputError(null);
           }}
         >
-          <Label className="text-xs font-medium text-[var(--muted)] mb-2 block">
-            提问或作答
-          </Label>
+          <Label className="text-xs font-medium text-muted">提问或作答</Label>
           <div className="flex items-end gap-2">
             <TextArea
+              variant="secondary"
               rows={2}
               placeholder="输入问题，或按回车发送"
               onKeyDown={(e) => {
@@ -335,32 +353,33 @@ export function AiChatWidget({
                   void handleSubmit();
                 }
               }}
-              className="flex-1 min-w-0 text-sm resize-none"
+              className="flex-1 min-w-0 resize-none"
             />
             <div className="flex items-center gap-2 shrink-0">
-              <Button
-                isIconOnly
-                variant={isRecording ? "danger" : "secondary"}
-                size="sm"
-                aria-label={isRecording ? "停止语音录制" : "语音输入"}
-                isDisabled={isStreaming && !isRecording}
-                onPress={() => void toggleVoiceRecording()}
-                className="h-12 w-12 min-w-12"
-              >
-                {isRecording ? (
-                  <Square className="size-4" aria-hidden="true" />
-                ) : (
-                  <Mic className="size-4" aria-hidden="true" />
-                )}
-              </Button>
+              <Tooltip delay={400}>
+                <Button
+                  isIconOnly
+                  variant={isRecording ? "danger" : "secondary"}
+                  aria-label={isRecording ? "停止语音录制" : "语音输入"}
+                  isDisabled={isStreaming && !isRecording}
+                  onPress={() => void toggleVoiceRecording()}
+                >
+                  {isRecording ? (
+                    <Square className="size-4" aria-hidden="true" />
+                  ) : (
+                    <Mic className="size-4" aria-hidden="true" />
+                  )}
+                </Button>
+                <Tooltip.Content>
+                  <p>{isRecording ? "停止录音" : "语音输入"}</p>
+                </Tooltip.Content>
+              </Tooltip>
 
               {isStreaming ? (
                 <Button
                   variant="danger-soft"
-                  size="sm"
                   aria-label="停止当前回复"
                   onPress={() => void onCancelTurn()}
-                  className="h-12 px-4 text-sm font-medium"
                 >
                   <Square className="size-4" aria-hidden="true" />
                   <span>停止</span>
@@ -368,12 +387,10 @@ export function AiChatWidget({
               ) : (
                 <Button
                   variant="primary"
-                  size="sm"
                   aria-label="发送消息"
                   isPending={isSubmitting}
                   isDisabled={isSubmitting}
                   onPress={() => void handleSubmit()}
-                  className="h-12 px-4 text-sm font-medium"
                 >
                   {isSubmitting ? (
                     <Spinner size="sm" color="current" />
@@ -385,9 +402,7 @@ export function AiChatWidget({
               )}
             </div>
           </div>
-          {inputError ? (
-            <FieldError className="text-xs mt-2">{inputError}</FieldError>
-          ) : null}
+          {inputError ? <FieldError>{inputError}</FieldError> : null}
         </TextField>
       </div>
     </div>

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Alert, Button, Modal, Spinner } from "@heroui/react";
+import { Alert, Button, Modal, Spinner, Surface } from "@heroui/react";
 import type { PermissionRequestEvent } from "@shared/types";
 
 interface PermissionModalProps {
@@ -28,19 +28,20 @@ export function PermissionModal({ request, onResolve }: PermissionModalProps) {
     <Modal.Backdrop
       isOpen={Boolean(request)}
       isDismissable={false}
-      variant="opaque"
+      variant="blur"
     >
       <Modal.Container size="md" scroll="inside">
-        <Modal.Dialog className="bg-[var(--overlay)] border border-[var(--border)] rounded-xl">
-          <Modal.Header className="px-6 py-4 border-b border-[var(--separator)]">
-            <Modal.Heading className="text-base md:text-2xl font-medium m-0">
+        <Modal.Dialog>
+          <Modal.Header>
+            <Modal.Heading className="text-base md:text-2xl font-semibold">
               需要确认操作权限
             </Modal.Heading>
           </Modal.Header>
 
-          <Modal.Body className="p-6 flex flex-col gap-4">
+          <Modal.Body className="flex flex-col gap-4 pt-2">
             {error ? (
-              <Alert status="danger" className="p-4">
+              <Alert status="danger">
+                <Alert.Indicator />
                 <Alert.Content>
                   <Alert.Description className="text-xs">{error}</Alert.Description>
                 </Alert.Content>
@@ -49,43 +50,39 @@ export function PermissionModal({ request, onResolve }: PermissionModalProps) {
 
             {request ? (
               <>
-                <p className="text-sm font-medium text-[var(--foreground)] m-0">
+                <p className="text-sm font-medium text-foreground m-0">
                   {request.title || request.toolName}
                 </p>
                 {request.description ? (
-                  <p className="text-sm text-[var(--muted)] m-0">
-                    {request.description}
-                  </p>
+                  <p className="text-sm text-muted m-0">{request.description}</p>
                 ) : null}
 
                 {request.command || request.targetPath ? (
-                  <pre className="m-0 rounded-lg border border-[var(--border)] bg-[var(--surface-secondary)] p-4 font-mono text-xs overflow-x-auto whitespace-pre-wrap break-all text-[var(--foreground)]">
-                    {request.command ?? request.targetPath}
-                  </pre>
+                  <Surface variant="secondary" className="rounded-2xl p-4">
+                    <pre className="m-0 font-mono text-xs overflow-x-auto whitespace-pre-wrap break-all text-foreground">
+                      {request.command ?? request.targetPath}
+                    </pre>
+                  </Surface>
                 ) : null}
               </>
             ) : null}
           </Modal.Body>
 
-          <Modal.Footer className="px-6 py-4 border-t border-[var(--separator)] flex items-center justify-end gap-2">
+          <Modal.Footer>
             <Button
               variant="secondary"
-              size="md"
               isPending={submitting === "reject"}
               isDisabled={submitting !== null}
               onPress={() => void handleDecision("reject")}
-              className="h-12 px-4 text-sm font-medium"
             >
               {submitting === "reject" ? <Spinner size="sm" color="current" /> : null}
               <span>拒绝</span>
             </Button>
             <Button
               variant="primary"
-              size="md"
               isPending={submitting === "allow_once"}
               isDisabled={submitting !== null}
               onPress={() => void handleDecision("allow_once")}
-              className="h-12 px-6 text-sm font-medium"
             >
               {submitting === "allow_once" ? <Spinner size="sm" color="current" /> : null}
               <span>允许</span>

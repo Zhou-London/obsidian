@@ -37,11 +37,127 @@ export function getSvgPathFromStroke(points: number[][]): string {
   return d.join(" ");
 }
 
-export function resolveStrokeColor(tokenOrHex: string, theme: "light" | "dark"): string {
-  if (tokenOrHex === "ink") return theme === "dark" ? "#ebe7df" : "#1f1e1b";
-  if (tokenOrHex === "primary") return theme === "dark" ? "#5cb5ba" : "#1a666b";
-  if (tokenOrHex === "danger") return theme === "dark" ? "#e06a5f" : "#b53a2f";
-  if (tokenOrHex === "warning") return theme === "dark" ? "#d9a441" : "#a67118";
+/**
+ * Converts any live CSS color token (including oklch / color-mix / var) to #rrggbb
+ * so ColorSwatchPicker and Canvas 2D export always match HeroUI's active theme tokens.
+ */
+function cssColorToHex(cssColor: string, fallbackHex: string): string {
+  if (typeof document === "undefined") return fallbackHex;
+  try {
+    const canvas = document.createElement("canvas");
+    canvas.width = 1;
+    canvas.height = 1;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return fallbackHex;
+    ctx.clearRect(0, 0, 1, 1);
+    ctx.fillStyle = cssColor;
+    ctx.fillRect(0, 0, 1, 1);
+    const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
+    if (a === 0) return fallbackHex;
+    const hex = (n: number) => n.toString(16).padStart(2, "0");
+    return `#${hex(r)}${hex(g)}${hex(b)}`;
+  } catch {
+    return fallbackHex;
+  }
+}
+
+export function resolveCssTokenHex(varName: string, fallbackHex: string): string {
+  if (typeof window === "undefined" || typeof document === "undefined") {
+    return fallbackHex;
+  }
+  const raw = getComputedStyle(document.documentElement).getPropertyValue(varName).trim();
+  if (!raw) return fallbackHex;
+  return cssColorToHex(raw, fallbackHex);
+}
+
+/**
+ * Token-aligned ink palette derived directly from HeroUI v3's default theme variables.
+ */
+const INK_FALLBACKS: Record<
+  "light" | "dark",
+  Record<"ink" | "primary" | "danger" | "warning" | "surface", string>
+> = {
+  light: {
+    ink: "#18181b",
+    primary: "#006fee",
+    danger: "#f31260",
+    warning: "#f5a524",
+    surface: "#ffffff",
+  },
+  dark: {
+    ink: "#fafafa",
+    primary: "#338ef7",
+    danger: "#f31260",
+    warning: "#f5a524",
+    surface: "#18181b",
+  },
+};
+
+export interface InkSwatchOption {
+  token: "ink" | "primary" | "danger" | "warning";
+  label: string;
+  cssVar: string;
+  hex: string;
+}
+
+export function getInkSwatches(theme: "light" | "dark"): InkSwatchOption[] {
+  const fb = INK_FALLBACKS[theme];
+  return [
+    {
+      token: "ink",
+      label: "墨黑",
+      cssVar: "var(--ink-default)",
+      hex: resolveCssTokenHex("--ink-default", fb.ink),
+    },
+    {
+      token: "primary",
+      label: "主色",
+      cssVar: "var(--ink-primary)",
+      hex: resolveCssTokenHex("--ink-primary", fb.primary),
+    },
+    {
+      token: "danger",
+      label: "红色",
+      cssVar: "var(--ink-danger)",
+      hex: resolveCssTokenHex("--ink-danger", fb.danger),
+    },
+    {
+      token: "warning",
+      label: "琥珀",
+      cssVar: "var(--ink-warning)",
+      hex: resolveCssTokenHex("--ink-warning", fb.warning),
+    },
+  ];
+}
+
+export function resolveStrokeColor(
+  tokenOrHex: string,
+  theme: "light" | "dark",
+  forSvg = false,
+): string {
+  if (forSvg) {
+    if (tokenOrHex === "ink") return "var(--ink-default)";
+    if (tokenOrHex === "primary") return "var(--ink-primary)";
+    if (tokenOrHex === "danger") return "var(--ink-danger)";
+    if (tokenOrHex === "warning") return "var(--ink-warning)";
+    return tokenOrHex;
+  }
+  const fb = INK_FALLBACKS[theme];
+  const activeIsTarget =
+    typeof document !== "undefined" &&
+    document.documentElement.getAttribute("data-theme") === theme;
+  if (tokenOrHex === "ink") {
+    return activeIsTarget ? resolveCssTokenHex("--ink-default", fb.ink) : fb.ink;
+  }
+  if (tokenOrHex === "primary") {
+    return activeIsTarget ? resolveCssTokenHex("--ink-primary", fb.primary) : fb.primary;
+  }
+  if (tokenOrHex === "danger") {
+    return activeIsTarget ? resolveCssTokenHex("--ink-danger", fb.danger) : fb.danger;
+  }
+  if (tokenOrHex === "warning") {
+    return activeIsTarget ? resolveCssTokenHex("--ink-warning", fb.warning) : fb.warning;
+  }
   return tokenOrHex;
 }
 
@@ -157,7 +273,7 @@ export function strokeHitByEraser(
 }
 
 /**
- * Renders a SketchStroke list onto an offscreen canvas and returns a data URL PNG.
+ * Renders a SketchStroke list onto an offscreen canvas using HeroUI surface & ink tokens.
  */
 export function renderSketchToPngDataUrl(
   strokes: SketchStroke[],
@@ -179,13 +295,20 @@ export function renderSketchToPngDataUrl(
   const ctx = canvas.getContext("2d");
   if (!ctx) return "";
 
+  const activeIsTarget =
+    typeof document !== "undefined" &&
+    document.documentElement.getAttribute("data-theme") === theme;
+  const surfaceBg = activeIsTarget
+    ? resolveCssTokenHex("--surface", INK_FALLBACKS[theme].surface)
+    : INK_FALLBACKS[theme].surface;
+
   if (background !== "blank") {
-    ctx.fillStyle = theme === "dark" ? "#1d1c1a" : "#fbf9f4";
+    ctx.fillStyle = surfaceBg;
     ctx.fillRect(0, 0, width, height);
   }
 
   if (background === "grid") {
-    ctx.fillStyle = theme === "dark" ? "rgba(235, 231, 223, 0.14)" : "rgba(31, 30, 27, 0.14)";
+    ctx.fillStyle = theme === "dark" ? "rgba(250, 250, 250, 0.14)" : "rgba(24, 24, 27, 0.14)";
     for (let x = 24; x < width; x += 24) {
       for (let y = 24; y < height; y += 24) {
         ctx.beginPath();
@@ -213,10 +336,10 @@ export function renderSketchToPngDataUrl(
 
     ctx.save();
     if (isEraser) {
-      ctx.fillStyle = theme === "dark" ? "#1d1c1a" : "#fbf9f4";
+      ctx.fillStyle = surfaceBg;
       ctx.globalAlpha = 1;
     } else {
-      ctx.fillStyle = resolveStrokeColor(stroke.color, theme);
+      ctx.fillStyle = resolveStrokeColor(stroke.color, theme, false);
       ctx.globalAlpha = isHighlighter ? 0.32 : 0.96;
     }
     const path2d = new Path2D(pathData);
@@ -228,7 +351,7 @@ export function renderSketchToPngDataUrl(
 }
 
 /**
- * Renders an ink-group widget (local stroke coordinates) tightly cropped with clean paper margin.
+ * Renders an ink-group widget (local stroke coordinates) tightly cropped with clean margin.
  */
 export function renderInkGroupToPngDataUrl(
   strokes: SketchStroke[],

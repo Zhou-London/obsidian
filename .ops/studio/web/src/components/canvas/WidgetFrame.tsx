@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Button, Chip, Dropdown, Label, Surface, buttonVariants } from "@heroui/react";
+import { Button, Chip, Dropdown, Label, Surface } from "@heroui/react";
 import { GripHorizontal, Minimize2, MoreHorizontal } from "lucide-react";
 import type { Widget, WidgetLayout } from "@shared/types";
 import { getWidgetTypeLabel } from "@/lib/labels";
@@ -147,11 +147,13 @@ export function WidgetFrame({
     (widget.type === "interactive-web" &&
       widget.data.masteryStatus === "understood");
 
-  const frameSurfaceClass = isAnnotation
-    ? "bg-[var(--danger-soft)] border border-[var(--danger)]/35"
+  const surfaceElevationClass = isAnnotation
+    ? "bg-danger-soft ring-1 ring-danger/25 shadow-surface"
     : isUnderstood
-      ? "bg-[var(--surface)] border border-[var(--success)]/50"
-      : "bg-[var(--surface)] border border-[var(--border)]";
+      ? "ring-1 ring-success/40 shadow-surface"
+      : mode === "board" || isFullscreen
+        ? "shadow-surface"
+        : "";
 
   const combinedMenuItems: OverflowMenuItem[] = [
     ...(!isFullscreen
@@ -192,7 +194,7 @@ export function WidgetFrame({
       : undefined;
 
   const wrapperClass = isFullscreen
-    ? "fixed inset-0 z-50 flex flex-col bg-[var(--background)] p-0 md:p-4"
+    ? "fixed inset-0 z-50 flex flex-col bg-background p-0 md:p-4"
     : mode === "board"
       ? "will-change-transform"
       : "w-full h-full flex flex-col min-h-0";
@@ -209,34 +211,34 @@ export function WidgetFrame({
         variant="default"
         className={`flex flex-col w-full h-full min-h-0 overflow-hidden ${
           isFullscreen
-            ? "rounded-none md:rounded-xl"
+            ? "rounded-none md:rounded-3xl"
             : mode === "board"
-              ? "rounded-xl"
+              ? "rounded-3xl"
               : "rounded-none"
-        } ${frameSurfaceClass} ${isHighlighted ? "studio-widget-highlight" : ""}`}
+        } ${surfaceElevationClass} ${isHighlighted ? "studio-widget-highlight" : ""}`}
       >
         <div
           onPointerDown={handleDragPointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerUp}
-          className={`h-12 shrink-0 px-4 border-b border-[var(--separator)] flex items-center justify-between gap-2 select-none ${
+          className={`h-12 shrink-0 px-4 border-b border-separator flex items-center justify-between gap-2 select-none ${
             mode === "board" && !isFullscreen ? "cursor-grab active:cursor-grabbing" : ""
           }`}
         >
           <div className="flex items-center gap-2 min-w-0">
             {mode === "board" && !isFullscreen ? (
               <GripHorizontal
-                className="size-4 shrink-0 text-[var(--muted)]"
+                className="size-4 shrink-0 text-muted"
                 aria-hidden="true"
               />
             ) : null}
-            <span className="text-sm font-medium truncate text-[var(--foreground)]">
+            <span className="text-sm font-medium truncate text-foreground">
               {widget.title || getWidgetTypeLabel(widget.type)}
             </span>
             {isAnnotation ? (
               <Chip size="sm" color="danger" variant="soft">
-                <Chip.Label className="text-xs font-normal">批注</Chip.Label>
+                <Chip.Label>批注</Chip.Label>
               </Chip>
             ) : null}
           </div>
@@ -246,17 +248,15 @@ export function WidgetFrame({
 
             {combinedMenuItems.length > 0 ? (
               <Dropdown>
-                <Dropdown.Trigger
+                <Button
+                  isIconOnly
+                  variant="ghost"
+                  size="sm"
                   aria-label={`${widget.title || getWidgetTypeLabel(widget.type)}更多操作`}
-                  className={`${buttonVariants({
-                    variant: "ghost",
-                    size: "sm",
-                    isIconOnly: true,
-                  })} h-8 w-8 min-w-8`}
                 >
                   <MoreHorizontal className="size-4" aria-hidden="true" />
-                </Dropdown.Trigger>
-                <Dropdown.Popover placement="bottom end">
+                </Button>
+                <Dropdown.Popover placement="bottom end" className="min-w-40">
                   <Dropdown.Menu
                     onAction={(key) => {
                       const found = combinedMenuItems.find((i) => i.id === String(key));
@@ -270,7 +270,7 @@ export function WidgetFrame({
                         textValue={item.label}
                         variant={item.variant === "danger" ? "danger" : "default"}
                       >
-                        <Label className="text-sm font-normal">{item.label}</Label>
+                        <Label>{item.label}</Label>
                       </Dropdown.Item>
                     ))}
                   </Dropdown.Menu>
@@ -284,7 +284,6 @@ export function WidgetFrame({
                 size="sm"
                 aria-label="退出全屏"
                 onPress={onToggleFullscreen}
-                className="h-8 px-2 text-xs font-medium"
               >
                 <Minimize2 className="size-4" aria-hidden="true" />
                 <span>退出全屏</span>
@@ -305,7 +304,7 @@ export function WidgetFrame({
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerUp}
             onPointerCancel={handlePointerUp}
-            className="absolute bottom-0 right-0 h-8 w-8 cursor-nwse-resize flex items-end justify-end p-2 text-[var(--muted)] hover:text-[var(--foreground)] touch-none"
+            className="absolute bottom-0 right-0 h-8 w-8 cursor-nwse-resize flex items-end justify-end p-2 text-muted hover:text-foreground touch-none"
           >
             <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
               <path

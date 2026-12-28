@@ -11,7 +11,7 @@ export function App() {
   return (
     <ThemeProvider>
       <SettingsProvider>
-        <Toast.Provider placement="top" />
+        <Toast.Provider placement="top end" className="top-16" />
         <BrowserRouter>
           <Routes>
             <Route path="/" element={<HomePage />} />

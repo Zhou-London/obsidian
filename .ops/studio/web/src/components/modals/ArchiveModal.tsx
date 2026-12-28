@@ -2,13 +2,15 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Alert,
   Button,
+  Card,
+  Checkbox,
   Chip,
   FieldError,
   Label,
   Modal,
-  Radio,
-  RadioGroup,
+  ScrollShadow,
   Spinner,
+  Surface,
   Tabs,
   TextArea,
   TextField,
@@ -87,9 +89,9 @@ export function ArchiveModal({
     setSubmitError(null);
   }, [proposal, sketchPreviews]);
 
-  const toggleSketch = (id: string) => {
+  const setSketchSelected = (id: string, selected: boolean) => {
     setSelectedSketchIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
+      selected ? (prev.includes(id) ? prev : [...prev, id]) : prev.filter((item) => item !== id),
     );
   };
 
@@ -144,112 +146,107 @@ export function ArchiveModal({
       onOpenChange={(open) => {
         if (!open) void handleDismiss();
       }}
-      variant="opaque"
+      variant="blur"
     >
       <Modal.Container size="lg" scroll="inside">
-        <Modal.Dialog className="bg-[var(--overlay)] border border-[var(--border)] rounded-xl">
-          <Modal.Header className="px-6 py-4 border-b border-[var(--separator)] flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 min-w-0">
-              <Modal.Heading className="text-base md:text-2xl font-medium m-0 truncate">
+        <Modal.Dialog>
+          <Modal.CloseTrigger />
+          <Modal.Header className="pe-8">
+            <div className="flex flex-wrap items-center gap-2">
+              <Modal.Heading className="text-base md:text-2xl font-semibold">
                 归档笔记并点亮节点
               </Modal.Heading>
               {proposal ? (
                 <Chip size="sm" color="success" variant="soft">
-                  <Chip.Label className="text-xs font-normal">
-                    建议：{getLevelLabel(proposal.recommendedLevel)}
-                  </Chip.Label>
+                  <Chip.Label>建议：{getLevelLabel(proposal.recommendedLevel)}</Chip.Label>
                 </Chip>
               ) : null}
             </div>
-            <Modal.CloseTrigger />
           </Modal.Header>
 
-          <Modal.Body className="p-4 md:p-6 flex flex-col gap-4">
+          <Modal.Body className="flex flex-col gap-4 pt-2">
             {submitError ? (
-              <Alert status="danger" className="p-4">
+              <Alert status="danger">
+                <Alert.Indicator />
                 <Alert.Content>
-                  <Alert.Title className="text-sm font-medium">保存未完成</Alert.Title>
-                  <Alert.Description className="text-xs mt-2">
-                    {submitError}
-                  </Alert.Description>
+                  <Alert.Title>保存未完成</Alert.Title>
+                  <Alert.Description>{submitError}</Alert.Description>
                 </Alert.Content>
               </Alert>
             ) : null}
 
             {proposal?.summary ? (
-              <div className="rounded-lg bg-[var(--surface-secondary)] px-4 py-2 text-sm text-[var(--foreground)]">
+              <Surface variant="secondary" className="rounded-2xl p-4">
                 <RichMarkdown markdown={proposal.summary} slug={slug} />
-              </div>
+              </Surface>
             ) : null}
 
-            <RadioGroup
-              value={String(level)}
-              onChange={(val) => {
-                const n = Number(val);
-                if (n === 1 || n === 2 || n === 3) setLevel(n);
-              }}
-              className="flex flex-col gap-2"
-            >
-              <Label className="text-sm font-medium text-[var(--foreground)]">
+            <div className="flex flex-col gap-2">
+              <Label id="archive-level-label" className="text-sm font-medium text-foreground">
                 掌握等级
               </Label>
-              <div className="flex flex-wrap items-center gap-4">
-                {([1, 2, 3] as const).map((lvl) => (
-                  <Radio key={lvl} value={String(lvl)}>
-                    <Radio.Content className="flex items-center gap-2">
-                      <Radio.Control>
-                        <Radio.Indicator />
-                      </Radio.Control>
-                      <Label className="text-sm font-normal">
+              <Tabs
+                selectedKey={String(level)}
+                onSelectionChange={(key) => {
+                  const n = Number(key);
+                  if (n === 1 || n === 2 || n === 3) setLevel(n);
+                }}
+              >
+                <Tabs.ListContainer>
+                  <Tabs.List aria-labelledby="archive-level-label">
+                    {([1, 2, 3] as const).map((lvl) => (
+                      <Tabs.Tab key={lvl} id={String(lvl)}>
                         {getLevelLabel(lvl)}
-                      </Label>
-                    </Radio.Content>
-                  </Radio>
-                ))}
-              </div>
-            </RadioGroup>
+                        <Tabs.Indicator />
+                      </Tabs.Tab>
+                    ))}
+                  </Tabs.List>
+                </Tabs.ListContainer>
+              </Tabs>
+            </div>
 
             {sketchPreviews.length > 0 ? (
               <div className="flex flex-col gap-2">
-                <span className="text-sm font-medium text-[var(--foreground)]">
+                <span className="text-sm font-medium text-foreground">
                   随笔记保存的手绘草图
                 </span>
                 <div className="grid grid-cols-1 xs:grid-cols-2 gap-4">
                   {sketchPreviews.map(({ widget, pngDataUrl }) => {
                     const checked = selectedSketchIds.includes(widget.id);
                     return (
-                      <button
+                      <Card
                         key={widget.id}
-                        type="button"
-                        aria-pressed={checked}
-                        onClick={() => toggleSketch(widget.id)}
-                        className={`text-left rounded-lg border p-2 flex flex-col gap-2 studio-motion ${
-                          checked
-                            ? "border-[var(--accent)] bg-[var(--accent-soft)]"
-                            : "border-[var(--border)] bg-[var(--surface-secondary)] opacity-75"
-                        }`}
+                        variant={checked ? "default" : "secondary"}
+                        className={checked ? "ring-2 ring-accent" : "opacity-75"}
                       >
-                        <img
-                          src={pngDataUrl}
-                          alt={widget.title}
-                          className="w-full max-h-32 object-contain rounded bg-[var(--surface)] border border-[var(--border)]"
-                        />
-                        <div className="flex items-center justify-between gap-2 px-2">
-                          <span className="text-xs font-medium truncate">
-                            {widget.title}
-                          </span>
-                          <span className="text-xs text-[var(--muted)] shrink-0">
-                            {checked ? "已选中" : "未选中"}
-                          </span>
-                        </div>
-                      </button>
+                        <Card.Content className="gap-2">
+                          <img
+                            src={pngDataUrl}
+                            alt={widget.title}
+                            className="w-full max-h-32 object-contain rounded-xl bg-surface"
+                          />
+                          <Checkbox
+                            isSelected={checked}
+                            onChange={(sel) => setSketchSelected(widget.id, sel)}
+                          >
+                            <Checkbox.Content>
+                              <Checkbox.Control>
+                                <Checkbox.Indicator />
+                              </Checkbox.Control>
+                              <span className="text-xs font-medium text-foreground truncate">
+                                {widget.title}
+                              </span>
+                            </Checkbox.Content>
+                          </Checkbox>
+                        </Card.Content>
+                      </Card>
                     );
                   })}
                 </div>
               </div>
             ) : null}
 
-            <Tabs defaultSelectedKey="preview" className="flex flex-col gap-2">
+            <Tabs defaultSelectedKey="preview">
               <Tabs.ListContainer>
                 <Tabs.List aria-label="笔记预览与编辑">
                   <Tabs.Tab id="preview">
@@ -263,13 +260,15 @@ export function ArchiveModal({
                 </Tabs.List>
               </Tabs.ListContainer>
 
-              <Tabs.Panel id="preview" className="pt-2">
-                <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)] p-4 max-h-64 overflow-y-auto">
-                  <RichMarkdown markdown={noteMarkdown} slug={slug} />
-                </div>
+              <Tabs.Panel id="preview" className="p-0">
+                <Surface variant="secondary" className="rounded-2xl">
+                  <ScrollShadow className="max-h-64 p-4">
+                    <RichMarkdown markdown={noteMarkdown} slug={slug} />
+                  </ScrollShadow>
+                </Surface>
               </Tabs.Panel>
 
-              <Tabs.Panel id="edit" className="pt-2">
+              <Tabs.Panel id="edit" className="p-0">
                 <TextField
                   fullWidth
                   isInvalid={Boolean(noteError)}
@@ -279,36 +278,32 @@ export function ArchiveModal({
                     if (noteError && val.trim()) setNoteError(null);
                   }}
                 >
-                  <Label className="text-xs font-medium text-[var(--muted)] mb-2 block">
-                    笔记正文
-                  </Label>
-                  <TextArea rows={10} className="font-mono text-xs" />
-                  {noteError ? (
-                    <FieldError className="text-xs mt-2">{noteError}</FieldError>
-                  ) : null}
+                  <Label>笔记正文</Label>
+                  <TextArea
+                    variant="secondary"
+                    rows={10}
+                    className="font-mono text-xs"
+                  />
+                  {noteError ? <FieldError>{noteError}</FieldError> : null}
                 </TextField>
               </Tabs.Panel>
             </Tabs>
           </Modal.Body>
 
-          <Modal.Footer className="px-6 py-4 border-t border-[var(--separator)] flex flex-wrap items-center justify-end gap-2">
+          <Modal.Footer>
             <Button
               variant="secondary"
-              size="md"
               isPending={isDismissing}
               isDisabled={isSaving || isDismissing}
               onPress={() => void handleDismiss()}
-              className="h-12 px-4 text-sm font-medium"
             >
               稍后再说
             </Button>
             <Button
               variant="primary"
-              size="md"
               isPending={isSaving}
               isDisabled={isSaving || isDismissing}
               onPress={() => void handleConfirm()}
-              className="h-12 px-6 text-sm font-medium"
             >
               {isSaving ? (
                 <Spinner size="sm" color="current" />

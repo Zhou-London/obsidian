@@ -4,10 +4,9 @@ import {
   Button,
   Label,
   Modal,
-  Radio,
-  RadioGroup,
   Separator,
   Switch,
+  Tabs,
   toast,
 } from "@heroui/react";
 import type { StudioSettings, ThemePreference } from "@shared/types";
@@ -40,20 +39,19 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
-      variant="opaque"
+      variant="blur"
     >
       <Modal.Container size="md" scroll="inside">
-        <Modal.Dialog className="bg-[var(--overlay)] border border-[var(--border)] rounded-xl">
-          <Modal.Header className="px-6 py-4 border-b border-[var(--separator)] flex items-center justify-between gap-2">
-            <Modal.Heading className="text-base md:text-2xl font-medium m-0">
-              工作台设置
-            </Modal.Heading>
-            <Modal.CloseTrigger />
+        <Modal.Dialog>
+          <Modal.CloseTrigger />
+          <Modal.Header>
+            <Modal.Heading className="text-2xl font-semibold">工作台设置</Modal.Heading>
           </Modal.Header>
 
-          <Modal.Body className="p-6 flex flex-col gap-6">
+          <Modal.Body className="flex flex-col gap-6 pt-2">
             {error ? (
-              <Alert status="danger" className="p-4">
+              <Alert status="danger">
+                <Alert.Indicator />
                 <Alert.Content>
                   <Alert.Description className="text-xs">{error}</Alert.Description>
                 </Alert.Content>
@@ -62,14 +60,15 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
 
             <div className="flex flex-col gap-4">
               <Switch
+                className="w-full"
                 isSelected={settings.autoObserveOnPenIdle}
                 isDisabled={saving}
                 onChange={(selected) =>
                   void applyChange({ autoObserveOnPenIdle: selected })
                 }
               >
-                <Switch.Content className="flex items-center justify-between gap-4 w-full">
-                  <Label className="text-sm font-medium text-[var(--foreground)]">
+                <Switch.Content className="w-full justify-between">
+                  <Label className="text-sm font-medium text-foreground">
                     停笔自动看图
                   </Label>
                   <Switch.Control>
@@ -78,48 +77,47 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                 </Switch.Content>
               </Switch>
 
-              <RadioGroup
-                value={delayChoice}
-                isDisabled={saving || !settings.autoObserveOnPenIdle}
-                onChange={(val) => {
-                  const ms = val === "5000" ? 5000 : 3000;
-                  void applyChange({ penIdleDelayMs: ms });
-                }}
-                className="flex flex-col gap-2"
-              >
-                <Label className="text-sm font-medium text-[var(--foreground)]">
+              <div className="flex flex-col gap-2">
+                <Label
+                  id="settings-idle-delay-label"
+                  className="text-sm font-medium text-foreground"
+                >
                   停笔等待时长
                 </Label>
-                <div className="flex flex-wrap items-center gap-6 pt-2">
-                  <Radio value="3000">
-                    <Radio.Content className="flex items-center gap-2">
-                      <Radio.Control>
-                        <Radio.Indicator />
-                      </Radio.Control>
-                      <Label className="text-sm font-normal">3 秒</Label>
-                    </Radio.Content>
-                  </Radio>
-                  <Radio value="5000">
-                    <Radio.Content className="flex items-center gap-2">
-                      <Radio.Control>
-                        <Radio.Indicator />
-                      </Radio.Control>
-                      <Label className="text-sm font-normal">5 秒</Label>
-                    </Radio.Content>
-                  </Radio>
-                </div>
-              </RadioGroup>
+                <Tabs
+                  selectedKey={delayChoice}
+                  isDisabled={saving || !settings.autoObserveOnPenIdle}
+                  onSelectionChange={(key) => {
+                    const ms = String(key) === "5000" ? 5000 : 3000;
+                    void applyChange({ penIdleDelayMs: ms });
+                  }}
+                >
+                  <Tabs.ListContainer>
+                    <Tabs.List aria-labelledby="settings-idle-delay-label">
+                      <Tabs.Tab id="3000">
+                        3 秒
+                        <Tabs.Indicator />
+                      </Tabs.Tab>
+                      <Tabs.Tab id="5000">
+                        5 秒
+                        <Tabs.Indicator />
+                      </Tabs.Tab>
+                    </Tabs.List>
+                  </Tabs.ListContainer>
+                </Tabs>
+              </div>
             </div>
 
             <Separator />
 
             <Switch
+              className="w-full"
               isSelected={settings.penOnly}
               isDisabled={saving}
               onChange={(selected) => void applyChange({ penOnly: selected })}
             >
-              <Switch.Content className="flex items-center justify-between gap-4 w-full">
-                <Label className="text-sm font-medium text-[var(--foreground)]">
+              <Switch.Content className="w-full justify-between">
+                <Label className="text-sm font-medium text-foreground">
                   仅手写笔绘画
                 </Label>
                 <Switch.Control>
@@ -130,55 +128,45 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
 
             <Separator />
 
-            <RadioGroup
-              value={settings.theme}
-              isDisabled={saving}
-              onChange={(val) => {
-                if (val === "system" || val === "light" || val === "dark") {
-                  void applyChange({ theme: val as ThemePreference });
-                }
-              }}
-              className="flex flex-col gap-2"
-            >
-              <Label className="text-sm font-medium text-[var(--foreground)]">
+            <div className="flex flex-col gap-2">
+              <Label
+                id="settings-theme-label"
+                className="text-sm font-medium text-foreground"
+              >
                 外观主题
               </Label>
-              <div className="flex flex-wrap items-center gap-6 pt-2">
-                <Radio value="system">
-                  <Radio.Content className="flex items-center gap-2">
-                    <Radio.Control>
-                      <Radio.Indicator />
-                    </Radio.Control>
-                    <Label className="text-sm font-normal">跟随系统</Label>
-                  </Radio.Content>
-                </Radio>
-                <Radio value="light">
-                  <Radio.Content className="flex items-center gap-2">
-                    <Radio.Control>
-                      <Radio.Indicator />
-                    </Radio.Control>
-                    <Label className="text-sm font-normal">浅色</Label>
-                  </Radio.Content>
-                </Radio>
-                <Radio value="dark">
-                  <Radio.Content className="flex items-center gap-2">
-                    <Radio.Control>
-                      <Radio.Indicator />
-                    </Radio.Control>
-                    <Label className="text-sm font-normal">深色</Label>
-                  </Radio.Content>
-                </Radio>
-              </div>
-            </RadioGroup>
+              <Tabs
+                selectedKey={settings.theme}
+                isDisabled={saving}
+                onSelectionChange={(key) => {
+                  const val = String(key);
+                  if (val === "system" || val === "light" || val === "dark") {
+                    void applyChange({ theme: val as ThemePreference });
+                  }
+                }}
+              >
+                <Tabs.ListContainer>
+                  <Tabs.List aria-labelledby="settings-theme-label">
+                    <Tabs.Tab id="system">
+                      跟随系统
+                      <Tabs.Indicator />
+                    </Tabs.Tab>
+                    <Tabs.Tab id="light">
+                      浅色
+                      <Tabs.Indicator />
+                    </Tabs.Tab>
+                    <Tabs.Tab id="dark">
+                      深色
+                      <Tabs.Indicator />
+                    </Tabs.Tab>
+                  </Tabs.List>
+                </Tabs.ListContainer>
+              </Tabs>
+            </div>
           </Modal.Body>
 
-          <Modal.Footer className="px-6 py-4 border-t border-[var(--separator)] flex items-center justify-end">
-            <Button
-              variant="primary"
-              size="md"
-              onPress={onClose}
-              className="h-12 px-6 text-sm font-medium"
-            >
+          <Modal.Footer>
+            <Button variant="primary" onPress={onClose}>
               完成
             </Button>
           </Modal.Footer>

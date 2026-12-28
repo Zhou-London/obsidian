@@ -17,13 +17,17 @@ import {
   Alert,
   Button,
   Chip,
-  Dropdown,
-  Label,
+  ListBox,
+  Select,
+  Separator,
   Skeleton,
-  buttonVariants,
+  Surface,
+  ToggleButton,
+  ToggleButtonGroup,
+  Tooltip,
   toast,
 } from "@heroui/react";
-import { ChevronDown, GitBranch, List, Lock, RefreshCw } from "lucide-react";
+import { GitBranch, List, Lock, RefreshCw } from "lucide-react";
 import type { RoadmapGraph, RoadmapNode } from "@shared/types";
 import { AppShell } from "@/components/AppShell";
 import { LockedNodeModal } from "@/components/modals/LockedNodeModal";
@@ -39,7 +43,7 @@ interface DagNodeData extends Record<string, unknown> {
 
 type RoadmapFlowNode = Node<DagNodeData, "roadmapNode">;
 
-const NODE_WIDTH = 232;
+const NODE_WIDTH = 240;
 const NODE_HEIGHT = 96;
 
 function RoadmapDagNode({ data }: NodeProps<RoadmapFlowNode>) {
@@ -51,55 +55,53 @@ function RoadmapDagNode({ data }: NodeProps<RoadmapFlowNode>) {
     node.derivedState === "mastered" ||
     node.derivedState === "waived";
 
-  const borderClass = isReady
-    ? "border-[var(--accent)] bg-[var(--surface)]"
+  const surfaceStateClass = isReady
+    ? "bg-surface shadow-surface ring-2 ring-accent"
     : isCompleted
-      ? "border-[var(--success)]/60 bg-[var(--surface)]"
+      ? "bg-surface shadow-surface ring-1 ring-success/40"
       : isLocked
-        ? "border-[var(--border)] bg-[var(--surface-secondary)] opacity-75"
-        : "border-[var(--warning)]/60 bg-[var(--surface)]";
+        ? "bg-surface-secondary opacity-70"
+        : "bg-surface shadow-surface ring-1 ring-warning/40";
 
   return (
     <button
       type="button"
       onClick={() => onSelect(node)}
       style={{ width: NODE_WIDTH, minHeight: NODE_HEIGHT }}
-      className={`pointer-events-auto nopan text-left rounded-xl border p-4 flex flex-col justify-between gap-2 studio-motion hover:-translate-y-0.5 active:scale-[0.99] cursor-pointer ${borderClass}`}
+      className={`pointer-events-auto nopan text-left rounded-2xl border-0 p-4 flex flex-col justify-between gap-2 studio-motion hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${surfaceStateClass}`}
     >
       <Handle
         type="target"
         position={Position.Left}
-        className="!w-2 !h-2 !bg-[var(--border)] !border-0"
+        className="!w-2 !h-2 !bg-border !border-0"
       />
 
       <div className="flex items-center justify-between gap-2 w-full">
-        <span className="font-mono text-xs text-[var(--muted)]">
+        <span className="font-mono text-xs text-muted">
           {stageCode} · {node.code}
         </span>
         <div className="flex items-center gap-2 shrink-0">
           {isLocked ? (
-            <Lock className="size-4 text-[var(--muted)]" aria-hidden="true" />
+            <Lock className="size-4 text-muted" aria-hidden="true" />
           ) : null}
           <Chip
             size="sm"
             variant="soft"
             color={getNodeStateChipColor(node.derivedState)}
           >
-            <Chip.Label className="text-xs font-normal">
-              {getNodeStateLabel(node.derivedState)}
-            </Chip.Label>
+            <Chip.Label>{getNodeStateLabel(node.derivedState)}</Chip.Label>
           </Chip>
         </div>
       </div>
 
-      <div className="text-sm font-medium text-[var(--foreground)] line-clamp-2 leading-snug">
+      <div className="text-sm font-medium text-foreground line-clamp-2 leading-snug">
         {node.title}
       </div>
 
       <Handle
         type="source"
         position={Position.Right}
-        className="!w-2 !h-2 !bg-[var(--border)] !border-0"
+        className="!w-2 !h-2 !bg-border !border-0"
       />
     </button>
   );
@@ -147,6 +149,10 @@ function buildDagLayout(
         onSelect,
       },
       style: { pointerEvents: "all" },
+      width: NODE_WIDTH,
+      height: NODE_HEIGHT,
+      initialWidth: NODE_WIDTH,
+      initialHeight: NODE_HEIGHT,
       draggable: false,
       selectable: true,
     };
@@ -257,84 +263,82 @@ export function RoadmapPage() {
     );
   }, [graph, selectedStageId, handleNodeSelect]);
 
-  const selectedStage =
-    graph?.stages.find((st) => st.id === selectedStageId) ?? null;
-
   const headerActions = graph ? (
     <div className="flex items-center gap-2">
       {effectiveView === "graph" ? (
-        <Dropdown>
-          <Dropdown.Trigger
-            aria-label="按阶段筛选"
-            className={`${buttonVariants({
-              variant: "secondary",
-              size: "sm",
-            })} h-10 px-4 text-xs font-medium border border-[var(--border)] bg-[var(--surface-secondary)] whitespace-nowrap flex-nowrap gap-2`}
-          >
-            <span className="truncate max-w-32">
-              {selectedStage ? `${selectedStage.code} ${selectedStage.title}` : "全部阶段"}
-            </span>
-            <ChevronDown className="size-4 shrink-0" aria-hidden="true" />
-          </Dropdown.Trigger>
-          <Dropdown.Popover placement="bottom end">
-            <Dropdown.Menu
-              onAction={(key) => {
-                const id = String(key);
-                setSelectedStageId(id === "__all__" ? null : id);
-              }}
-            >
-              <Dropdown.Item id="__all__" textValue="全部阶段">
-                <Label className="text-sm font-normal">全部阶段</Label>
-              </Dropdown.Item>
+        <Select
+          aria-label="按阶段筛选"
+          variant="secondary"
+          value={selectedStageId ?? "__all__"}
+          onChange={(val) => {
+            const id = val ? String(val) : "__all__";
+            setSelectedStageId(id === "__all__" ? null : id);
+          }}
+          className="w-36 xs:w-48"
+        >
+          <Select.Trigger>
+            <Select.Value className="truncate" />
+            <Select.Indicator />
+          </Select.Trigger>
+          <Select.Popover placement="bottom end" className="min-w-60">
+            <ListBox>
+              <ListBox.Item id="__all__" textValue="全部阶段">
+                全部阶段
+                <ListBox.ItemIndicator />
+              </ListBox.Item>
               {graph.stages.map((st) => (
-                <Dropdown.Item
+                <ListBox.Item
                   key={st.id}
                   id={st.id}
                   textValue={`${st.code} ${st.title}`}
                 >
-                  <span className="flex items-center justify-between gap-4 w-full">
-                    <Label className="text-sm font-normal">
+                  <div className="flex items-center justify-between gap-2 w-full">
+                    <span className="truncate">
                       {st.code} {st.title}
-                    </Label>
-                    <span className="font-mono text-xs text-[var(--muted)] tabular-nums">
+                    </span>
+                    <span className="font-mono text-xs text-muted tabular-nums shrink-0">
                       {st.targetMet}/{st.total}
                     </span>
-                  </span>
-                </Dropdown.Item>
+                  </div>
+                  <ListBox.ItemIndicator />
+                </ListBox.Item>
               ))}
-            </Dropdown.Menu>
-          </Dropdown.Popover>
-        </Dropdown>
+            </ListBox>
+          </Select.Popover>
+        </Select>
       ) : null}
 
-      <div
-        role="group"
+      <ToggleButtonGroup
+        size="sm"
+        selectionMode="single"
+        disallowEmptySelection
         aria-label="视图切换"
-        className="flex items-center rounded-lg border border-[var(--border)] bg-[var(--surface-secondary)] overflow-hidden"
+        selectedKeys={new Set([effectiveView])}
+        onSelectionChange={(keys) => {
+          const picked = Array.from(keys)[0];
+          if (picked === "graph" || picked === "list") {
+            setViewMode(picked);
+          }
+        }}
       >
-        <Button
-          isIconOnly
-          size="sm"
-          variant={effectiveView === "graph" ? "primary" : "ghost"}
-          aria-label="图谱视图"
-          aria-pressed={effectiveView === "graph"}
-          onPress={() => setViewMode("graph")}
-          className="h-10 w-10 min-w-10 rounded-none"
-        >
-          <GitBranch className="size-4" aria-hidden="true" />
-        </Button>
-        <Button
-          isIconOnly
-          size="sm"
-          variant={effectiveView === "list" ? "primary" : "ghost"}
-          aria-label="列表视图"
-          aria-pressed={effectiveView === "list"}
-          onPress={() => setViewMode("list")}
-          className="h-10 w-10 min-w-10 rounded-none"
-        >
-          <List className="size-4" aria-hidden="true" />
-        </Button>
-      </div>
+        <Tooltip delay={400}>
+          <ToggleButton isIconOnly id="graph" aria-label="图谱视图">
+            <GitBranch className="size-4" aria-hidden="true" />
+          </ToggleButton>
+          <Tooltip.Content>
+            <p>图谱视图</p>
+          </Tooltip.Content>
+        </Tooltip>
+        <Tooltip delay={400}>
+          <ToggleButton isIconOnly id="list" aria-label="列表视图">
+            <ToggleButtonGroup.Separator />
+            <List className="size-4" aria-hidden="true" />
+          </ToggleButton>
+          <Tooltip.Content>
+            <p>列表视图</p>
+          </Tooltip.Content>
+        </Tooltip>
+      </ToggleButtonGroup>
     </div>
   ) : null;
 
@@ -345,9 +349,11 @@ export function RoadmapPage() {
       backLabel="返回首页"
       headerMeta={
         graph ? (
-          <span className="font-mono text-sm tabular-nums text-[var(--muted)]">
-            {graph.metrics.targetMetNodes}/{graph.metrics.totalActiveNodes}
-          </span>
+          <Chip size="sm" variant="soft" color="default">
+            <Chip.Label className="font-mono tabular-nums">
+              {graph.metrics.targetMetNodes}/{graph.metrics.totalActiveNodes}
+            </Chip.Label>
+          </Chip>
         ) : null
       }
       headerActions={headerActions}
@@ -356,28 +362,24 @@ export function RoadmapPage() {
       {loading ? (
         <div className="flex flex-col gap-6" aria-busy="true" aria-label="正在加载路线图">
           <div className="flex flex-wrap gap-2">
-            <Skeleton className="h-10 w-24 rounded-lg" />
-            <Skeleton className="h-10 w-32 rounded-lg" />
-            <Skeleton className="h-10 w-32 rounded-lg" />
+            <Skeleton className="h-10 w-24 rounded-2xl" />
+            <Skeleton className="h-10 w-32 rounded-2xl" />
+            <Skeleton className="h-10 w-32 rounded-2xl" />
           </div>
           <div className="flex flex-col gap-4">
-            <Skeleton className="h-16 w-full rounded-xl" />
-            <Skeleton className="h-16 w-full rounded-xl" />
-            <Skeleton className="h-16 w-full rounded-xl" />
+            <Skeleton className="h-16 w-full rounded-3xl" />
+            <Skeleton className="h-16 w-full rounded-3xl" />
+            <Skeleton className="h-16 w-full rounded-3xl" />
           </div>
         </div>
       ) : error ? (
-        <Alert status="danger" className="p-6 rounded-xl">
+        <Alert status="danger">
+          <Alert.Indicator />
           <Alert.Content className="flex flex-col gap-4">
-            <Alert.Title className="text-base font-medium">无法加载路线图</Alert.Title>
-            <Alert.Description className="text-sm">{error}</Alert.Description>
+            <Alert.Title>无法加载路线图</Alert.Title>
+            <Alert.Description>{error}</Alert.Description>
             <div>
-              <Button
-                variant="primary"
-                size="md"
-                onPress={() => void loadGraph()}
-                className="h-12 px-6 text-sm font-medium"
-              >
+              <Button variant="primary" onPress={() => void loadGraph()}>
                 <RefreshCw className="size-4" aria-hidden="true" />
                 <span>重新加载</span>
               </Button>
@@ -388,12 +390,13 @@ export function RoadmapPage() {
         effectiveView === "graph" ? (
           <div className="flex-1 min-h-0 w-full">
             <ReactFlow
+              key={selectedStageId ?? "__all__"}
               nodes={dagLayout.nodes}
               edges={dagLayout.edges}
               nodeTypes={NODE_TYPES}
               fitView
-              fitViewOptions={{ padding: 0.16, maxZoom: 1 }}
-              minZoom={0.35}
+              fitViewOptions={{ padding: "6%", minZoom: 0.15, maxZoom: 1 }}
+              minZoom={0.15}
               maxZoom={1.5}
               nodesDraggable={false}
               nodesConnectable={false}
@@ -419,19 +422,21 @@ export function RoadmapPage() {
                   aria-label={`${stage.code} ${stage.title}`}
                   className="flex flex-col gap-4"
                 >
-                  <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--separator)]">
+                  <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
-                      <span className="font-mono text-xs text-[var(--muted)] shrink-0">
-                        {stage.code}
-                      </span>
-                      <h2 className="text-base font-medium text-[var(--foreground)] m-0 truncate">
+                      <Chip size="sm" variant="soft" color="default" className="shrink-0">
+                        <Chip.Label className="font-mono">{stage.code}</Chip.Label>
+                      </Chip>
+                      <h2 className="text-base font-semibold text-foreground m-0 truncate">
                         {stage.title}
                       </h2>
                     </div>
-                    <span className="font-mono text-xs tabular-nums text-[var(--muted)] shrink-0">
+                    <span className="font-mono text-xs tabular-nums text-muted shrink-0">
                       {stage.targetMet}/{stage.total}
                     </span>
                   </div>
+
+                  <Separator />
 
                   <div className="flex flex-col gap-2">
                     {stageNodes.map((node) => {
@@ -439,50 +444,55 @@ export function RoadmapPage() {
                       const isReady = node.derivedState === "ready";
 
                       return (
-                        <button
+                        <Surface
                           key={node.id}
-                          type="button"
-                          onClick={() => handleNodeSelect(node)}
-                          className={`w-full min-h-12 text-left rounded-xl border p-4 flex items-center justify-between gap-4 studio-motion hover:-translate-y-0.5 active:scale-[0.99] cursor-pointer ${
+                          variant={isLocked ? "secondary" : "default"}
+                          className={`rounded-2xl studio-motion ${
                             isReady
-                              ? "border-[var(--accent)] bg-[var(--surface)]"
+                              ? "shadow-surface ring-1 ring-accent"
                               : isLocked
-                                ? "border-[var(--border)] bg-[var(--surface-secondary)] opacity-75"
-                                : "border-[var(--border)] bg-[var(--surface)]"
+                                ? "opacity-75"
+                                : "shadow-surface"
                           }`}
                         >
-                          <div className="flex items-center gap-2 min-w-0">
-                            <span className="font-mono text-xs text-[var(--muted)] shrink-0">
-                              {node.code}
-                            </span>
-                            <span className="text-sm font-medium text-[var(--foreground)] truncate">
-                              {node.title}
-                            </span>
-                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleNodeSelect(node)}
+                            className="w-full min-h-12 text-left rounded-2xl border-0 bg-transparent p-4 flex items-center justify-between gap-4 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                          >
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span className="font-mono text-xs text-muted shrink-0">
+                                {node.code}
+                              </span>
+                              <span className="text-sm font-medium text-foreground truncate">
+                                {node.title}
+                              </span>
+                            </div>
 
-                          <div className="flex items-center gap-2 shrink-0">
-                            {node.onCriticalPath && isReady ? (
-                              <Chip size="sm" variant="soft" color="accent">
-                                <Chip.Label className="text-xs font-normal">主线</Chip.Label>
+                            <div className="flex items-center gap-2 shrink-0">
+                              {node.onCriticalPath && isReady ? (
+                                <Chip size="sm" variant="soft" color="accent">
+                                  <Chip.Label>主线</Chip.Label>
+                                </Chip>
+                              ) : null}
+                              {isLocked ? (
+                                <Lock
+                                  className="size-4 text-muted"
+                                  aria-hidden="true"
+                                />
+                              ) : null}
+                              <Chip
+                                size="sm"
+                                variant="soft"
+                                color={getNodeStateChipColor(node.derivedState)}
+                              >
+                                <Chip.Label>
+                                  {getNodeStateLabel(node.derivedState)}
+                                </Chip.Label>
                               </Chip>
-                            ) : null}
-                            {isLocked ? (
-                              <Lock
-                                className="size-4 text-[var(--muted)]"
-                                aria-hidden="true"
-                              />
-                            ) : null}
-                            <Chip
-                              size="sm"
-                              variant="soft"
-                              color={getNodeStateChipColor(node.derivedState)}
-                            >
-                              <Chip.Label className="text-xs font-normal">
-                                {getNodeStateLabel(node.derivedState)}
-                              </Chip.Label>
-                            </Chip>
-                          </div>
-                        </button>
+                            </div>
+                          </button>
+                        </Surface>
                       );
                     })}
                   </div>
