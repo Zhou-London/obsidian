@@ -36,6 +36,11 @@ CODE_RE = re.compile(r"^[A-Z]\d{2,3}$")
 EXT_REF_RE = re.compile(r"^ext:([a-z0-9][a-z0-9-]*)/([a-z0-9][a-z0-9-]*)$")
 UNSAFE_FILENAME_RE = re.compile(r'[\\/:*?"<>|\n\r]+')
 
+DEFAULT_PATHS_CFG: dict[str, Any] = {
+    "inbox_dir": "00-Inbox",
+    "exclude_dirs": ["99-Templates", "99-Attachments"],
+}
+
 DEFAULT_SRS_CFG: dict[str, Any] = {
     "daily_review_cap": 5,
     "target_retention": 0.85,
@@ -92,6 +97,22 @@ def save_config(cfg: dict[str, Any]) -> None:
     with CONFIG_PATH.open("w", encoding="utf-8") as fh:
         fh.write("# 个人知识库服务总配置（由 .ops/bin/vaultctl.py 读取）\n")
         yaml.safe_dump(cfg, fh, allow_unicode=True, sort_keys=False, default_flow_style=False, width=100)
+
+
+def get_paths_cfg() -> dict[str, Any]:
+    raw = load_config().get("paths")
+    if not isinstance(raw, dict):
+        raw = {}
+    inbox_raw = raw.get("inbox_dir", DEFAULT_PATHS_CFG["inbox_dir"])
+    inbox_dir = str(inbox_raw).strip().strip("/") if inbox_raw else None
+    excl_raw = raw.get("exclude_dirs", DEFAULT_PATHS_CFG["exclude_dirs"])
+    if isinstance(excl_raw, str):
+        excl_list = [excl_raw.strip().strip("/")] if excl_raw.strip() else []
+    elif isinstance(excl_raw, list):
+        excl_list = [str(x).strip().strip("/") for x in excl_raw if str(x).strip()]
+    else:
+        excl_list = []
+    return {"inbox_dir": inbox_dir, "exclude_dirs": set(excl_list)}
 
 
 def get_srs_cfg(override: dict[str, Any] | None = None) -> dict[str, Any]:

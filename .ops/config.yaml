@@ -2,6 +2,15 @@
 schema_version: 1
 vault_name: 个人知识库
 
+# 可选目录约定（留空或删减即可适配任意个人目录结构，如 PARA / Johnny.Decimal 等）
+paths:
+  # 收件箱目录（相对 Vault 根目录；留空 "" 则首页不显示 Inbox 模块）
+  inbox_dir: 00-Inbox
+  # 不参与全局 SRS Frontmatter 自动扫描的顶层目录
+  exclude_dirs:
+    - 99-Templates
+    - 99-Attachments
+
 srs:
   # 全局统一防雪崩每日复习上限（同时覆盖所有学习路线图与独立纳管笔记）
   daily_review_cap: 5

@@ -19,6 +19,7 @@ from common import (
     VAULT_ROOT,
     extract_note_title,
     format_frontmatter,
+    get_paths_cfg,
     get_srs_cfg,
     interval_from_stability,
     next_stability,
@@ -29,7 +30,6 @@ from common import (
     vault_rel_posix,
 )
 
-EXCLUDED_TOP_DIRS = {"99-Templates", "99-Attachments"}
 EXCLUDED_ROOT_FILES = {DASHBOARD_GLOBAL_FILENAME, "README.md", "AGENTS.md"}
 
 
@@ -123,6 +123,7 @@ def scan_vault_opt_in(
     """Read-only scan for standalone notes opted-in via frontmatter `srs: true` or `#srs/enroll`."""
     store = load_srs_store()
     items = store["items"]
+    excluded_top_dirs = get_paths_cfg()["exclude_dirs"]
 
     new_opt_in: list[dict[str, Any]] = []
     pause_requests: list[dict[str, Any]] = []
@@ -130,13 +131,13 @@ def scan_vault_opt_in(
 
     for dirpath, dirnames, filenames in os.walk(VAULT_ROOT):
         cur = Path(dirpath).resolve()
-        # Skip hidden folders, assets, templates, attachments
+        # Skip hidden folders, assets, and configured excluded top-level dirs
         dirnames[:] = [
             d
             for d in dirnames
             if not d.startswith(".")
             and d != "assets"
-            and not (cur == VAULT_ROOT.resolve() and d in EXCLUDED_TOP_DIRS)
+            and not (cur == VAULT_ROOT.resolve() and d in excluded_top_dirs)
         ]
 
         for fname in filenames:

@@ -1,37 +1,32 @@
 # Personal Knowledge OS — Obsidian + Agent 内置服务协议
 
-本仓库（`/home/Zhou/vault`）是用户的 **Agent-Native 个人知识库**：对外是纯 Markdown / PNG / Canvas 的 Obsidian Vault，对内在隐藏目录 `.ops/` 中内置了 **全局遗忘曲线（SRS）** 与 **系统学习路线图（Learn）** 等可扩展服务，供 Antigravity、Hermes 等所有 Agent 共同遵循。
+本仓库是一个 **Agent-Native 个人知识库（Obsidian Vault）**：对外是纯 Markdown / PNG / Canvas 笔记库，对内在隐藏目录 `.ops/` 中内置了 **全局遗忘曲线（SRS）** 与 **系统学习路线图（Learn）** 等可扩展服务，供所有兼容 Agent 共同遵循。
 
 ---
 
 ## 核心分工与安全边界（必读）
 
-- **用户**：在电脑/手机 Obsidian 中打开 [[00-Dashboard|🏠 首页仪表盘]]、各主题的 `00-路线图总览.md` / `roadmap.canvas` 与任意知识笔记；可自由在正文中批注、整理、互建 `[[双链]]`；在任意笔记属性中勾选 `srs: true` 即可申请纳入全局遗忘曲线。
+- **用户**：在电脑/手机 Obsidian 中浏览 [[00-Dashboard|🏠 首页仪表盘]]、各学习主题的 `00-路线图总览.md` / `roadmap.canvas` 与任意知识笔记；可自由调整目录结构、在正文中批注并互建 `[[双链]]`；在任意笔记属性中勾选 `srs: true` 即可申请纳入全局遗忘曲线。
 - **Agent**：知识库服务控制面（规划师 / 教练 / 考官 / 记忆调度员）。
   - 统一通过 `python3 .ops/bin/vaultctl.py ...` 读写状态，**禁止让用户手动维护 YAML 状态，也不要向用户倾倒原始 JSON**。
   - **严格无损原则**：脚本仅同步笔记顶部的 YAML Frontmatter 与学习笔记底部的 `<!-- learnings:nav -->` 块，**严禁覆盖用户正文**。
   - **禁止手改自动生成产物**：`00-Dashboard.md`、各主题的 `00-路线图总览.md`、`roadmap.canvas`、`assets/*.png`、`.roadmap/state.json` 均由 `vaultctl build` 确定性生成。
-  - **多端同步卫生**：本仓库通过 Git 与手机端同步；写操作前先确认 `git status`，仅在用户明确要求时执行 `git push`。
+  - **多端同步卫生**：本仓库通过 Git 在多设备同步；写操作前先确认 `git status`（必要时先拉取远端变更），仅在用户明确要求时执行 `git push`。
 
 ---
 
-## 仓库目录结构
+## 框架保留结构与目录发现规则
+
+为方便个人随需重构目录以及模板复用，本协议**只约定系统保留路径，不绑定具体业务笔记文件夹**：
 
 ```text
-/home/Zhou/vault/
+<Vault 根目录>/
 ├── AGENTS.md                  # 本协议（全库 Agent 统一入口）
-├── README.md                  # Vault 说明与目录约定
+├── README.md                  # [可选] 个人目录约定与使用说明
 ├── 00-Dashboard.md            # [自动生成] 全库首页：今日全局待复习 + 学习路线图 + 独立 SRS 卡片 + Inbox
-├── 00-Inbox/                  # 临时灵感、快速记录、待整理条目
-├── 10-Courses/                # 课程与学术笔记（可承载学习路线图）
-├── 20-Tech/                   # AI Agent、开发、运维与技术沉淀
-├── 30-Investing/              # 标的拆解、策略复盘、交易学习路线图等
-├── 40-Daily-Digest/           # 每日快报精选沉淀
-├── 50-项目规划/                # 项目方案与规划文档
-├── 99-Attachments/            # 通用附件
-├── 99-Templates/              # 笔记模板（不参与 SRS 扫描）
+├── <用户自定义笔记目录>/        # 完全自由组织（按领域 / PARA / 课程 / 项目等，随时可增删改名）
 └── .ops/                      # [隐藏目录] Obsidian 不可见，Git 轻量版本控制
-    ├── config.yaml            # 全局配置（每日复习上限、艾宾浩斯参数、已注册路线图）
+    ├── config.yaml            # 全局配置（可选 inbox_dir / exclude_dirs、每日上限、艾宾浩斯参数、已注册路线图）
     ├── srs/
     │   ├── items.yaml         # 显式纳管（Opt-in）的独立笔记 SRS 状态
     │   └── events.jsonl       # 全库统一复习与验收审计日志
@@ -43,15 +38,18 @@
         └── dashboard.py       # 00-Dashboard.md 全局仪表盘生成器
 ```
 
+- **动态目录发现**：Agent 在新建笔记、归类内容或为新学习主题选址前，必须先**查看当前仓库根目录结构并参考 `README.md`（如有）**，遵循用户当前的分类方式；不要假设固定的文件夹名称。
+- **可选路径配置**：收件箱目录（`paths.inbox_dir`）与 SRS 扫描排除目录（`paths.exclude_dirs`）统一在 `.ops/config.yaml` 中配置；如果用户改名或不需要 Inbox，直接调整该配置即可。
+
 ---
 
 ## 服务一：全局遗忘曲线（SRS）
 
 ### 1. Opt-in 显式纳管原则（严防复习雪崩）
-- **默认全库静默**：项目规划、索引目录、每日快报与 Inbox 不自动进入复习队列。
+- **默认全库静默**：普通参考资料、项目规划、临时草稿、模板与收件箱不自动进入复习队列。
 - 仅两类条目进入全局复习调度：
   1. **系统学习路线图内已验收的节点**（自动聚合，无需重复登记，状态仍归主题 `.roadmap/roadmap.yaml` 单一持有）。
-  2. **显式纳管的独立笔记**：通过 `vaultctl srs add <笔记路径>` 加入，或用户在 Obsidian 属性中将 `srs` 设为 `true`（下次 `vaultctl build` 自动纳管；改为 `false` 则自动暂停且保留历史）。
+  2. **显式纳管的独立笔记**：通过 `vaultctl srs add <笔记路径>` 加入，或用户在 Obsidian 属性中将 `srs` 设为 `true`（下次 `vaultctl build` 自动纳管；改为 `false` 则自动暂停并保留历史）。
 - **主动回忆锚点**：纳管独立笔记时，尽量为其提炼 1–3 个 `prompts` 自测问题；复习时必须通过问答/案例/复述完成主动回忆检验，**禁止仅让用户“重读一遍”就标记完成**。
 
 ### 2. 艾宾浩斯动态记忆模型
@@ -68,7 +66,7 @@
 
 ## 服务二：系统学习路线图（Learn）
 
-每个学习主题可在 Vault 内自由选址（新建独立目录或并入 `10-Courses/`、`20-Tech/`、`30-Investing/` 等已有目录），目录内部结构统一为：
+每个学习主题可在 Vault 内自由选址（新建独立目录或并入任意现有分类目录），目录内部结构统一为：
 
 ```text
 <主题目录>/
@@ -109,7 +107,7 @@
    ```bash
    python3 .ops/bin/vaultctl.py build
    ```
-   （`d2` 位于 `/home/Zhou/.local/bin/d2`，引擎会自动探测，也可用 `D2_BIN` 覆盖。）
+   （需安装 `d2`，引擎会自动探测 `PATH` 与 `~/.local/bin/d2`，也可用 `D2_BIN` 环境变量指定；无 `d2` 时可传 `--no-png` 跳过图片编译。）
 
 ---
 
@@ -131,8 +129,8 @@ python3 .ops/bin/vaultctl.py srs remove "<相对vault的笔记路径>"
 
 # 系统学习路线图（Learn）
 python3 .ops/bin/vaultctl.py learn list
-python3 .ops/bin/vaultctl.py learn init <slug> --title "<标题>" --goal "<目标>" --vault-dir "<相对vault路径>"
-python3 .ops/bin/vaultctl.py learn register <slug> "<相对vault路径>"
+python3 .ops/bin/vaultctl.py learn init <slug> --title "<标题>" --goal "<目标>" --vault-dir "<相对vault的目录路径>"
+python3 .ops/bin/vaultctl.py learn register <slug> "<相对vault的目录路径>"
 python3 .ops/bin/vaultctl.py learn note <slug> <node-id> [--create]
 python3 .ops/bin/vaultctl.py learn validate <slug>
 python3 .ops/bin/vaultctl.py learn next <slug>

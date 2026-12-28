@@ -13,6 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from common import (
     VAULT_ROOT,
+    get_paths_cfg,
     parse_date,
     resolve_d2_bin,
     vault_rel_posix,
@@ -125,7 +126,11 @@ def cmd_today(args: argparse.Namespace) -> int:
             "forecast_30d": srs_state["forecast_30d"],
         },
         "roadmaps": roadmaps_summary,
-        "inbox": {"count": len(inbox_files), "files": inbox_files},
+        "inbox": {
+            "dir": get_paths_cfg()["inbox_dir"],
+            "count": len(inbox_files),
+            "files": inbox_files,
+        },
     }
     print(json.dumps(out, ensure_ascii=False, indent=2))
     return 0
@@ -561,7 +566,7 @@ def build_parser() -> argparse.ArgumentParser:
     pli.add_argument("topic")
     pli.add_argument("--title", required=True)
     pli.add_argument("--goal", required=True)
-    pli.add_argument("--vault-dir", required=True, help="Relative path inside vault, e.g. '20-Tech/Rust核心'")
+    pli.add_argument("--vault-dir", required=True, help="Relative path inside vault, e.g. '专题/Rust核心'")
     pli.add_argument("--target-level", type=int, choices=(1, 2, 3), default=2)
     pli.set_defaults(func=cmd_learn_init)
 

@@ -11,6 +11,7 @@ from common import (
     DASHBOARD_TOPIC_FILENAME,
     VAULT_ROOT,
     format_frontmatter,
+    get_paths_cfg,
     load_config,
     progress_bar,
     vault_rel_posix,
@@ -19,7 +20,10 @@ from common import (
 
 
 def list_inbox_notes() -> list[Path]:
-    inbox_dir = VAULT_ROOT / "00-Inbox"
+    inbox_rel = get_paths_cfg()["inbox_dir"]
+    if not inbox_rel:
+        return []
+    inbox_dir = VAULT_ROOT / inbox_rel
     if not inbox_dir.is_dir():
         return []
     files: list[Path] = []
@@ -53,6 +57,7 @@ def render_global_dashboard(
 ) -> str:
     cfg = load_config()
     vault_name = cfg.get("vault_name", "个人知识库")
+    inbox_rel = get_paths_cfg()["inbox_dir"]
     as_of = srs_state["as_of"]
 
     fm = {
@@ -72,9 +77,10 @@ def render_global_dashboard(
         f"> - **全局待复习**：`{srs_state['review_due_total']}` 项（今日上限 `{srs_state['daily_review_cap']}` 项 · 共纳管 `{srs_state['total_active_items']}` 条记忆卡片）",
         f"> - **系统学习**：`{len(roadmap_bundles)}` 个活跃路线图（含 `{srs_state['roadmap_tracked_total']}` 个已习得节点）",
         f"> - **独立记忆卡片**：`{srs_state['standalone_active']}` 篇活跃 / `{srs_state['standalone_total']}` 篇纳管",
-        f"> - **Inbox 待整理**：`{len(inbox_files)}` 条",
-        "",
     ]
+    if inbox_rel:
+        lines.append(f"> - **Inbox 待整理**：`{len(inbox_files)}` 条（`{inbox_rel}/`）")
+    lines.append("")
 
     # 1. Today's global reviews
     lines.append("## 今日全局待复习")
@@ -166,18 +172,19 @@ def render_global_dashboard(
             lines.append(f"> - **`{day['date']}`**（{day['count']} 项）：{names}")
         lines.append("")
 
-    # 5. Inbox pending items
-    lines.append("## Inbox 待整理")
-    lines.append("")
-    if inbox_files:
-        for p in inbox_files[:20]:
-            lines.append(f"- {wikilink_for(p, alias=p.stem)}（`{vault_rel_posix(p)}`）")
-        if len(inbox_files) > 20:
-            lines.append(f"- *… 另有 {len(inbox_files) - 20} 条未展开*")
+    # 5. Inbox pending items (only if inbox_dir is configured)
+    if inbox_rel:
+        lines.append("## Inbox 待整理")
         lines.append("")
-    else:
-        lines.append("> 当前 `00-Inbox/` 已清空 ✅")
-        lines.append("")
+        if inbox_files:
+            for p in inbox_files[:20]:
+                lines.append(f"- {wikilink_for(p, alias=p.stem)}（`{vault_rel_posix(p)}`）")
+            if len(inbox_files) > 20:
+                lines.append(f"- *… 另有 {len(inbox_files) - 20} 条未展开*")
+            lines.append("")
+        else:
+            lines.append(f"> 当前 `{inbox_rel}/` 已清空 ✅")
+            lines.append("")
 
     lines.append(
         "> *本页由 `.ops/bin/vaultctl.py build` 自动生成，请勿手改。日常在 Obsidian 中阅读与批注，进度与复习调度通过 Agent 对话推进。*"
