@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Button, Chip, Dropdown, Label, Surface } from "@heroui/react";
-import { GripHorizontal, Minimize2, MoreHorizontal } from "lucide-react";
+import { Button, Chip, Dropdown, Label, Surface, Tooltip } from "@heroui/react";
+import { ChevronDown, Minimize2, MoreHorizontal } from "lucide-react";
 import type { Widget, WidgetLayout } from "@shared/types";
 import { getWidgetTypeLabel } from "@/lib/labels";
 
@@ -30,6 +30,11 @@ interface WidgetFrameProps {
 
 const MIN_WIDTH = 320;
 const MIN_HEIGHT = 240;
+const MINIMIZED_HEIGHT = 48;
+const INTERACTIVE_HEADER_SELECTOR =
+  "button, input, textarea, a, [role='button'], [role='switch'], [role='menuitem'], [data-slot='dropdown-trigger']";
+const INTERACTIVE_BODY_SELECTOR =
+  "button, a, input, textarea, select, label, summary, [role='button'], [role='radio'], [role='checkbox'], [role='menuitem'], [role='slider'], [contenteditable='true']";
 
 export function WidgetFrame({
   widget,
@@ -55,6 +60,35 @@ export function WidgetFrame({
   } | null>(null);
 
   const activeLayout = draftLayout ?? widget.layout;
+  const isMinimized = mode === "board" && !isFullscreen && Boolean(activeLayout.minimized);
+  const widgetTitle = widget.title || getWidgetTypeLabel(widget.type);
+
+  const handleToggleMinimize = () => {
+    onBringToFront();
+    onLayoutChange({
+      ...widget.layout,
+      minimized: !widget.layout.minimized,
+    });
+  };
+
+  const handleHeaderDoubleClick = (event: React.MouseEvent<HTMLDivElement>) => {
+    if ((event.target as HTMLElement).closest(INTERACTIVE_HEADER_SELECTOR)) {
+      return;
+    }
+    event.stopPropagation();
+    window.getSelection()?.removeAllRanges();
+    onToggleFullscreen();
+  };
+
+  const handleBodyDoubleClick = (event: React.MouseEvent<HTMLDivElement>) => {
+    if (mode !== "board" || isFullscreen) return;
+    if ((event.target as HTMLElement).closest(INTERACTIVE_BODY_SELECTOR)) {
+      return;
+    }
+    event.stopPropagation();
+    window.getSelection()?.removeAllRanges();
+    onToggleFullscreen();
+  };
 
   useEffect(() => {
     if (!isFullscreen) return;
@@ -69,11 +103,7 @@ export function WidgetFrame({
 
   const handleDragPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
     if (mode !== "board" || isFullscreen) return;
-    if (
-      (event.target as HTMLElement).closest(
-        "button, input, textarea, a, [role='switch'], [data-slot='dropdown-trigger']",
-      )
-    ) {
+    if ((event.target as HTMLElement).closest(INTERACTIVE_HEADER_SELECTOR)) {
       return;
     }
     event.stopPropagation();
@@ -127,13 +157,20 @@ export function WidgetFrame({
   };
 
   const handlePointerUp = (event: React.PointerEvent) => {
-    if (!dragStateRef.current) return;
+    const drag = dragStateRef.current;
+    if (!drag) return;
     event.stopPropagation();
     const finalLayout = draftLayout;
     dragStateRef.current = null;
     setDraftLayout(null);
     onInteractChange(false);
-    if (finalLayout) {
+    if (
+      finalLayout &&
+      (finalLayout.x !== drag.origin.x ||
+        finalLayout.y !== drag.origin.y ||
+        finalLayout.w !== drag.origin.w ||
+        finalLayout.h !== drag.origin.h)
+    ) {
       onLayoutChange(finalLayout);
     }
   };
@@ -187,7 +224,7 @@ export function WidgetFrame({
           left: 0,
           top: 0,
           width: activeLayout.w,
-          height: activeLayout.h,
+          height: isMinimized ? MINIMIZED_HEIGHT : activeLayout.h,
           zIndex: activeLayout.z,
           transform: `translate3d(${activeLayout.x}px, ${activeLayout.y}px, 0)`,
         }
@@ -205,6 +242,7 @@ export function WidgetFrame({
       className={wrapperClass}
       data-widget-id={widget.id}
       data-widget-type={widget.type}
+      data-widget-minimized={isMinimized ? "true" : "false"}
       onPointerDown={mode === "board" && !isFullscreen ? onBringToFront : undefined}
     >
       <Surface
@@ -218,23 +256,43 @@ export function WidgetFrame({
         } ${surfaceElevationClass} ${isHighlighted ? "studio-widget-highlight" : ""}`}
       >
         <div
+          data-widget-header="true"
           onPointerDown={handleDragPointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerUp}
-          className={`h-12 shrink-0 px-4 border-b border-separator flex items-center justify-between gap-2 select-none ${
+          onDoubleClick={handleHeaderDoubleClick}
+          className={`h-12 shrink-0 px-4 flex items-center justify-between gap-2 select-none ${
+            isMinimized ? "" : "border-b border-separator"
+          } ${
             mode === "board" && !isFullscreen ? "cursor-grab active:cursor-grabbing" : ""
           }`}
         >
           <div className="flex items-center gap-2 min-w-0">
             {mode === "board" && !isFullscreen ? (
-              <GripHorizontal
-                className="size-4 shrink-0 text-muted"
-                aria-hidden="true"
-              />
+              <Tooltip delay={400}>
+                <Button
+                  isIconOnly
+                  variant="ghost"
+                  size="sm"
+                  aria-label={isMinimized ? `展开${widgetTitle}` : `折叠${widgetTitle}`}
+                  aria-expanded={!isMinimized}
+                  onPress={handleToggleMinimize}
+                >
+                  <ChevronDown
+                    className={`size-4 studio-motion ${
+                      isMinimized ? "-rotate-90" : "rotate-0"
+                    }`}
+                    aria-hidden="true"
+                  />
+                </Button>
+                <Tooltip.Content>
+                  <p>{isMinimized ? "展开组件" : "折叠组件"}</p>
+                </Tooltip.Content>
+              </Tooltip>
             ) : null}
             <span className="text-sm font-medium truncate text-foreground">
-              {widget.title || getWidgetTypeLabel(widget.type)}
+              {widgetTitle}
             </span>
             {isAnnotation ? (
               <Chip size="sm" color="danger" variant="soft">
@@ -292,11 +350,18 @@ export function WidgetFrame({
           </div>
         </div>
 
-        <div className="flex-1 min-h-0 flex flex-col overflow-hidden relative">
+        <div
+          onDoubleClick={mode === "board" && !isFullscreen ? handleBodyDoubleClick : undefined}
+          className={
+            isMinimized
+              ? "hidden"
+              : "flex-1 min-h-0 flex flex-col overflow-hidden relative"
+          }
+        >
           {children}
         </div>
 
-        {mode === "board" && !isFullscreen ? (
+        {mode === "board" && !isFullscreen && !isMinimized ? (
           <button
             type="button"
             aria-label={`调整${widget.title}尺寸`}

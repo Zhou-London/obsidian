@@ -200,7 +200,14 @@ export function InkGroupFrame({
           variant="default"
           className="flex flex-col w-full h-full min-h-0 overflow-hidden rounded-none md:rounded-3xl shadow-overlay"
         >
-          <div className="h-12 shrink-0 px-4 border-b border-separator flex items-center justify-between gap-2">
+          <div
+            onDoubleClick={(event) => {
+              if ((event.target as HTMLElement).closest("button")) return;
+              event.stopPropagation();
+              onToggleFullscreen();
+            }}
+            className="h-12 shrink-0 px-4 border-b border-separator flex items-center justify-between gap-2 select-none"
+          >
             <span className="text-sm font-medium truncate text-foreground">
               {widget.title || "手绘笔记"}
             </span>
@@ -244,6 +251,18 @@ export function InkGroupFrame({
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerUp}
+      onDoubleClick={(event) => {
+        if (!isInteractiveSelect) return;
+        if (
+          (event.target as HTMLElement).closest(
+            "button, [data-ink-controls], [data-slot='dropdown-trigger']",
+          )
+        ) {
+          return;
+        }
+        event.stopPropagation();
+        onToggleFullscreen();
+      }}
       style={{
         position: "absolute",
         left: 0,

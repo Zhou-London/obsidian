@@ -72,9 +72,27 @@ interface InfiniteBoardProps {
 
 const MIN_ZOOM = 0.3;
 const MAX_ZOOM = 1.8;
+const MINIMIZED_WIDGET_HEIGHT = 48;
 
 function clampZoom(value: number): number {
-  return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.round(value * 100) / 100));
+  return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.round(value * 1000) / 1000));
+}
+
+function hasScrollableAncestorWithin(
+  target: HTMLElement,
+  boundary: HTMLElement,
+): boolean {
+  let el: HTMLElement | null = target;
+  while (el && el !== boundary) {
+    if (el.scrollHeight > el.clientHeight + 2) {
+      const overflowY = window.getComputedStyle(el).overflowY;
+      if (overflowY === "auto" || overflowY === "scroll" || overflowY === "overlay") {
+        return true;
+      }
+    }
+    el = el.parentElement;
+  }
+  return false;
 }
 
 export function InfiniteBoard({
@@ -125,6 +143,7 @@ export function InfiniteBoard({
   onFocusHandledRef.current = onFocusHandled;
 
   const smoothTimerRef = useRef<number | null>(null);
+  const wheelCommitTimerRef = useRef<number | null>(null);
   const lastHandledFocusSeqRef = useRef<number>(0);
   const lastSyncedBoardKeyRef = useRef<string>(boardKey);
 
@@ -163,7 +182,13 @@ export function InfiniteBoard({
   }, []);
 
   useEffect(() => {
-    return () => clearSmoothTimer();
+    return () => {
+      clearSmoothTimer();
+      if (wheelCommitTimerRef.current !== null) {
+        window.clearTimeout(wheelCommitTimerRef.current);
+        wheelCommitTimerRef.current = null;
+      }
+    };
   }, [clearSmoothTimer]);
 
   // Only sync viewport from server prop when switching to a different node/board
@@ -194,8 +219,9 @@ export function InfiniteBoard({
       typeof focusRequest.targetZoom === "number"
         ? clampZoom(focusRequest.targetZoom)
         : clampZoom(Math.max(0.85, Math.min(1.05, localViewportRef.current.zoom)));
+    const effectiveH = target.layout.minimized ? MINIMIZED_WIDGET_HEIGHT : target.layout.h;
     const centerX = target.layout.x + target.layout.w / 2;
-    const centerY = target.layout.y + target.layout.h / 2;
+    const centerY = target.layout.y + effectiveH / 2;
     const next: BoardViewport = {
       x: Math.round(rect.width / 2 - centerX * zoom),
       y: Math.round(rect.height / 2 - centerY * zoom),
@@ -236,10 +262,11 @@ export function InfiniteBoard({
     let maxX = -Infinity;
     let maxY = -Infinity;
     for (const w of list) {
+      const effectiveH = w.layout.minimized ? MINIMIZED_WIDGET_HEIGHT : w.layout.h;
       minX = Math.min(minX, w.layout.x);
       minY = Math.min(minY, w.layout.y);
       maxX = Math.max(maxX, w.layout.x + w.layout.w);
-      maxY = Math.max(maxY, w.layout.y + w.layout.h);
+      maxY = Math.max(maxY, w.layout.y + effectiveH);
     }
     const padding = 48;
     const contentW = Math.max(1, maxX - minX + padding * 2);
@@ -456,30 +483,57 @@ export function InfiniteBoard({
     }
   };
 
-  const handleWheel = (event: React.WheelEvent<HTMLDivElement>) => {
-    const target = event.target as HTMLElement;
-    const widgetHost = target.closest("[data-widget-id]") as HTMLElement | null;
-    if (
-      widgetHost &&
-      widgetHost.dataset.widgetType !== "ink-group" &&
-      !event.ctrlKey &&
-      !event.metaKey
-    ) {
-      return;
-    }
-    event.preventDefault();
+  // Default wheel behavior: zoom canvas smoothly around pointer.
+  // Inner scrollable areas inside widgets (e.g. long chat/notes) keep native scroll unless Ctrl/Cmd is held.
+  useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
-    clearSmoothTimer();
-    setSmoothPan(false);
 
-    const curr = localViewportRef.current;
-    if (event.ctrlKey || event.metaKey) {
+    const onWheel = (event: WheelEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (!target) return;
+
+      const widgetHost = target.closest("[data-widget-id]") as HTMLElement | null;
+      const isNonInkWidget =
+        Boolean(widgetHost) && widgetHost?.dataset.widgetType !== "ink-group";
+      const isWidgetHeader = Boolean(target.closest("[data-widget-header='true']"));
+      const isWidgetMinimized = widgetHost?.dataset.widgetMinimized === "true";
+
+      if (
+        isNonInkWidget &&
+        widgetHost &&
+        !isWidgetHeader &&
+        !isWidgetMinimized &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        hasScrollableAncestorWithin(target, widgetHost)
+      ) {
+        return;
+      }
+
+      event.preventDefault();
+      clearSmoothTimer();
+      setSmoothPan(false);
+
+      const curr = localViewportRef.current;
       const rect = el.getBoundingClientRect();
       const pointerX = event.clientX - rect.left;
       const pointerY = event.clientY - rect.top;
-      const factor = event.deltaY < 0 ? 1.08 : 0.92;
+
+      const rawDy =
+        event.deltaMode === 1
+          ? event.deltaY * 32
+          : event.deltaMode === 2
+            ? event.deltaY * 400
+            : event.deltaY;
+      if (rawDy === 0) return;
+
+      const clampedDy = Math.max(-240, Math.min(240, rawDy));
+      const sensitivity = event.ctrlKey || event.metaKey ? 0.0055 : 0.0014;
+      const factor = Math.exp(-clampedDy * sensitivity);
       const nextZoom = clampZoom(curr.zoom * factor);
+      if (nextZoom === curr.zoom) return;
+
       const scaleChange = nextZoom / curr.zoom;
       const next: BoardViewport = {
         x: Math.round(pointerX - (pointerX - curr.x) * scaleChange),
@@ -487,17 +541,21 @@ export function InfiniteBoard({
         zoom: nextZoom,
       };
       setLocalViewport(next);
-      onViewportCommitRef.current(next);
-    } else {
-      const next: BoardViewport = {
-        ...curr,
-        x: Math.round(curr.x - event.deltaX),
-        y: Math.round(curr.y - event.deltaY),
-      };
-      setLocalViewport(next);
-      onViewportCommitRef.current(next);
-    }
-  };
+
+      if (wheelCommitTimerRef.current !== null) {
+        window.clearTimeout(wheelCommitTimerRef.current);
+      }
+      wheelCommitTimerRef.current = window.setTimeout(() => {
+        wheelCommitTimerRef.current = null;
+        onViewportCommitRef.current(localViewportRef.current);
+      }, 180);
+    };
+
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => {
+      el.removeEventListener("wheel", onWheel);
+    };
+  }, [clearSmoothTimer]);
 
   const stepZoom = (delta: number) => {
     const el = containerRef.current;
@@ -578,7 +636,6 @@ export function InfiniteBoard({
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerUp}
-      onWheel={handleWheel}
       className={`relative flex-1 min-h-0 overflow-hidden studio-board-surface select-none touch-none ${cursorClass}`}
     >
       <div

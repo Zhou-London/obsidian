@@ -43,6 +43,8 @@ export default defineConfig({
             "react-markdown",
             "remark-gfm",
             "remark-math",
+            "rehype-raw",
+            "rehype-sanitize",
             "rehype-katex",
             "katex",
           ],

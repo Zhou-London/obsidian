@@ -1,7 +1,9 @@
-import { useMemo } from "react";
+import { useMemo, type ComponentProps } from "react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
+import rehypeRaw from "rehype-raw";
+import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
 import rehypeKatex from "rehype-katex";
 
 interface RichMarkdownProps {
@@ -10,6 +12,34 @@ interface RichMarkdownProps {
   className?: string;
   inline?: boolean;
 }
+
+const STUDIO_SANITIZE_SCHEMA = {
+  ...defaultSchema,
+  tagNames: [...(defaultSchema.tagNames ?? []), "mark", "u"],
+  attributes: {
+    ...defaultSchema.attributes,
+    code: [
+      ...(defaultSchema.attributes?.code ?? []),
+      ["className", "language-math", "math-inline", "math-display"],
+    ],
+    span: [
+      ...(defaultSchema.attributes?.span ?? []),
+      ["className", "math", "math-inline"],
+    ],
+    div: [
+      ...(defaultSchema.attributes?.div ?? []),
+      ["className", "math", "math-display"],
+    ],
+  },
+};
+
+const REMARK_PLUGINS = [remarkGfm, remarkMath];
+// Order matters: parse raw HTML (parse5) -> sanitize against XSS -> render KaTeX
+const REHYPE_PLUGINS: ComponentProps<typeof Markdown>["rehypePlugins"] = [
+  rehypeRaw,
+  [rehypeSanitize, STUDIO_SANITIZE_SCHEMA],
+  rehypeKatex,
+];
 
 function resolveImageSrc(src: string | undefined, slug?: string): string {
   if (!src) return "";
@@ -85,8 +115,8 @@ export function RichMarkdown({ markdown, slug, className, inline = false }: Rich
     return (
       <span className={className ? `studio-prose inline ${className}` : "studio-prose inline"}>
         <Markdown
-          remarkPlugins={[remarkGfm, remarkMath]}
-          rehypePlugins={[rehypeKatex]}
+          remarkPlugins={REMARK_PLUGINS}
+          rehypePlugins={REHYPE_PLUGINS}
           components={{
             p: ({ children }) => <span>{children}</span>,
             a: ({ href, children, ...rest }) => (
@@ -111,8 +141,8 @@ export function RichMarkdown({ markdown, slug, className, inline = false }: Rich
   return (
     <div className={className ? `studio-prose ${className}` : "studio-prose"}>
       <Markdown
-        remarkPlugins={[remarkGfm, remarkMath]}
-        rehypePlugins={[rehypeKatex]}
+        remarkPlugins={REMARK_PLUGINS}
+        rehypePlugins={REHYPE_PLUGINS}
         components={{
           img: ({ src, alt, ...rest }) => (
             <img

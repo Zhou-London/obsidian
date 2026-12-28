@@ -389,21 +389,28 @@ test('Read-only vault endpoints work against real vault without creating studio 
     assert.ok(graph.edges.length > 20);
     assert.ok(graph.criticalPathIds.includes('order-types-execution'));
 
-    // V1.1: Unvisited node -> clean default board with ai-chat only (no boxed sketch pad), zero disk writes
-    const n03Res = await fetch(`${baseUrl}/api/nodes/trading-fundamentals/order-types-execution`);
-    assert.equal(n03Res.status, 200);
-    const n03 = (await n03Res.json()) as NodeWorkspaceResponse;
-    assert.equal(n03.node.code, 'N03');
-    const aiChat = n03.board.widgets.find((w) => w.type === 'ai-chat');
+    // V1.1: Pick any unvisited node -> clean default board with ai-chat only (no boxed sketch pad), zero disk writes
+    const unvisited =
+      graph.nodes.find((n) => !n.hasStudioBoard && n.derivedState === 'ready') ??
+      graph.nodes.find((n) => !n.hasStudioBoard);
+    assert.ok(unvisited, 'Expected at least one unvisited node in real vault roadmap');
+    const unvisitedRes = await fetch(
+      `${baseUrl}/api/nodes/trading-fundamentals/${encodeURIComponent(unvisited.id)}`
+    );
+    assert.equal(unvisitedRes.status, 200);
+    const unvisitedWs = (await unvisitedRes.json()) as NodeWorkspaceResponse;
+    assert.equal(unvisitedWs.node.id, unvisited.id);
+    const aiChat = unvisitedWs.board.widgets.find((w) => w.type === 'ai-chat');
     assert.ok(aiChat);
-    assert.equal(n03.board.widgets.some((w) => w.type === 'sketch'), false);
+    assert.equal(unvisitedWs.board.widgets.some((w) => w.type === 'sketch'), false);
     // Fits 1024px iPad landscape without right-edge clipping, snapped to 8px grid
     assert.ok(aiChat.layout.x + aiChat.layout.w <= 1024);
     assert.equal(aiChat.layout.x % 8, 0);
 
     const studioDirPath = path.join(
       REAL_VAULT_ROOT,
-      '30-Investing/从零入门交易/.roadmap/studio/order-types-execution'
+      '30-Investing/从零入门交易/.roadmap/studio',
+      unvisited.id
     );
     await assert.rejects(() => fs.stat(studioDirPath));
 
