@@ -108,8 +108,8 @@ export function QuizWidget({
         </Tooltip>
       </div>
 
-      <ScrollShadow className="flex-1 min-h-0 p-4 select-text">
-        <div className="flex flex-col gap-6">
+      <ScrollShadow className="flex-1 min-h-0 p-4 md:p-5 select-text">
+        <div className="studio-reading-measure flex flex-col gap-6">
           {widget.data.instructions ? (
             <RichMarkdown markdown={widget.data.instructions} slug={slug} />
           ) : null}
@@ -117,8 +117,8 @@ export function QuizWidget({
           {widget.data.questions.map((q, index) => (
             <div key={q.id} className="flex flex-col gap-2">
               {index > 0 ? <Separator className="mb-2" /> : null}
-              <div className="text-sm font-medium text-foreground flex items-start gap-2">
-                <span className="font-mono text-xs text-muted shrink-0">
+              <div className="font-medium text-foreground flex items-start gap-2">
+                <span className="font-mono text-xs text-muted shrink-0 tabular-nums pt-1">
                   {index + 1}.
                 </span>
                 <div className="min-w-0 flex-1">
@@ -164,6 +164,7 @@ export function QuizWidget({
                         ? "写下关键推导结论，也可直接在白板手绘"
                         : "输入你的答案"
                     }
+                    className="text-base md:text-sm"
                   />
                 </TextField>
               )}

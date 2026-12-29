@@ -3,21 +3,30 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useState,
   type ReactNode,
 } from "react";
-import type { StudioSettings } from "@shared/types";
+import type {
+  FontFamilyPreference,
+  FontSizePreference,
+  StudioSettings,
+} from "@shared/types";
 import { api } from "@/lib/api";
 import { useTheme } from "@/lib/theme";
 
 const STORAGE_KEY = "vault-studio-settings";
+const FONT_SIZE_STORAGE_KEY = "vault-studio-font-size";
+const FONT_FAMILY_STORAGE_KEY = "vault-studio-font-family";
 
 export const DEFAULT_SETTINGS: StudioSettings = {
   autoObserveOnPenIdle: true,
   penIdleDelayMs: 3000,
   penOnly: false,
   theme: "system",
+  fontSize: "md",
+  fontFamily: "noto-sans",
 };
 
 interface SettingsContextValue {
@@ -29,35 +38,78 @@ interface SettingsContextValue {
 
 const SettingsContext = createContext<SettingsContextValue | null>(null);
 
+function isValidFontSize(val: unknown): val is FontSizePreference {
+  return val === "sm" || val === "md" || val === "lg" || val === "xl";
+}
+
+function isValidFontFamily(val: unknown): val is FontFamilyPreference {
+  return val === "noto-sans" || val === "system" || val === "wenkai";
+}
+
+function normalizeClientSettings(
+  raw: Partial<StudioSettings> | null | undefined,
+  fallback: StudioSettings = DEFAULT_SETTINGS,
+): StudioSettings {
+  const src = raw && typeof raw === "object" ? raw : {};
+  return {
+    autoObserveOnPenIdle:
+      typeof src.autoObserveOnPenIdle === "boolean"
+        ? src.autoObserveOnPenIdle
+        : fallback.autoObserveOnPenIdle,
+    penIdleDelayMs:
+      typeof src.penIdleDelayMs === "number" && src.penIdleDelayMs >= 1000
+        ? src.penIdleDelayMs
+        : fallback.penIdleDelayMs,
+    penOnly: typeof src.penOnly === "boolean" ? src.penOnly : fallback.penOnly,
+    theme:
+      src.theme === "light" || src.theme === "dark" || src.theme === "system"
+        ? src.theme
+        : fallback.theme,
+    fontSize: isValidFontSize(src.fontSize) ? src.fontSize : fallback.fontSize,
+    fontFamily: isValidFontFamily(src.fontFamily) ? src.fontFamily : fallback.fontFamily,
+  };
+}
+
+function applyReadingPreferences(next: StudioSettings) {
+  if (typeof document !== "undefined") {
+    document.documentElement.setAttribute("data-font-size", next.fontSize);
+    document.documentElement.setAttribute("data-font-family", next.fontFamily);
+  }
+}
+
 function readCachedSettings(): StudioSettings {
+  let mirroredFontSize: FontSizePreference = DEFAULT_SETTINGS.fontSize;
+  let mirroredFontFamily: FontFamilyPreference = DEFAULT_SETTINGS.fontFamily;
+  try {
+    const rawSize = localStorage.getItem(FONT_SIZE_STORAGE_KEY);
+    if (isValidFontSize(rawSize)) mirroredFontSize = rawSize;
+    const rawFamily = localStorage.getItem(FONT_FAMILY_STORAGE_KEY);
+    if (isValidFontFamily(rawFamily)) mirroredFontFamily = rawFamily;
+  } catch {
+    // ignore storage errors
+  }
+
+  const base: StudioSettings = {
+    ...DEFAULT_SETTINGS,
+    fontSize: mirroredFontSize,
+    fontFamily: mirroredFontFamily,
+  };
+
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return DEFAULT_SETTINGS;
+    if (!raw) return base;
     const parsed = JSON.parse(raw) as Partial<StudioSettings>;
-    return {
-      autoObserveOnPenIdle:
-        typeof parsed.autoObserveOnPenIdle === "boolean"
-          ? parsed.autoObserveOnPenIdle
-          : DEFAULT_SETTINGS.autoObserveOnPenIdle,
-      penIdleDelayMs:
-        typeof parsed.penIdleDelayMs === "number" && parsed.penIdleDelayMs >= 1000
-          ? parsed.penIdleDelayMs
-          : DEFAULT_SETTINGS.penIdleDelayMs,
-      penOnly:
-        typeof parsed.penOnly === "boolean" ? parsed.penOnly : DEFAULT_SETTINGS.penOnly,
-      theme:
-        parsed.theme === "light" || parsed.theme === "dark" || parsed.theme === "system"
-          ? parsed.theme
-          : DEFAULT_SETTINGS.theme,
-    };
+    return normalizeClientSettings(parsed, base);
   } catch {
-    return DEFAULT_SETTINGS;
+    return base;
   }
 }
 
 function cacheSettings(next: StudioSettings) {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    localStorage.setItem(FONT_SIZE_STORAGE_KEY, next.fontSize);
+    localStorage.setItem(FONT_FAMILY_STORAGE_KEY, next.fontFamily);
   } catch {
     // ignore storage errors
   }
@@ -69,15 +121,21 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   const [loaded, setLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
 
+  useLayoutEffect(() => {
+    applyReadingPreferences(settings);
+  }, [settings.fontSize, settings.fontFamily]);
+
   useEffect(() => {
     let active = true;
     void api
       .getSettings()
       .then((serverSettings) => {
         if (!active) return;
-        setSettings(serverSettings);
-        cacheSettings(serverSettings);
-        setPreference(serverSettings.theme);
+        const normalized = normalizeClientSettings(serverSettings, DEFAULT_SETTINGS);
+        setSettings(normalized);
+        applyReadingPreferences(normalized);
+        cacheSettings(normalized);
+        setPreference(normalized.theme);
         setLoaded(true);
       })
       .catch(() => {
@@ -90,21 +148,28 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
 
   const updateSettings = useCallback(
     async (patch: Partial<StudioSettings>): Promise<StudioSettings> => {
-      const optimistic: StudioSettings = { ...settings, ...patch };
+      const previous = settings;
+      const optimistic = normalizeClientSettings(patch, previous);
       setSettings(optimistic);
+      applyReadingPreferences(optimistic);
       cacheSettings(optimistic);
       if (patch.theme) {
-        setPreference(patch.theme);
+        setPreference(optimistic.theme);
       }
       setSaving(true);
       try {
-        const saved = await api.updateSettings(patch);
+        const saved = normalizeClientSettings(await api.updateSettings(patch), optimistic);
         setSettings(saved);
+        applyReadingPreferences(saved);
         cacheSettings(saved);
-        if (saved.theme) {
-          setPreference(saved.theme);
-        }
+        setPreference(saved.theme);
         return saved;
+      } catch (err) {
+        setSettings(previous);
+        applyReadingPreferences(previous);
+        cacheSettings(previous);
+        setPreference(previous.theme);
+        throw err;
       } finally {
         setSaving(false);
       }

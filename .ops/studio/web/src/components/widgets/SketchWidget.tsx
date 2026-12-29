@@ -2,9 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Button,
   ButtonGroup,
+  ColorSwatch,
   ColorSwatchPicker,
   Dropdown,
   Label,
+  Popover,
   Separator,
   Switch,
   ToggleButton,
@@ -57,6 +59,7 @@ export function SketchWidget({
   const [swatches, setSwatches] = useState<InkSwatchOption[]>(() => getInkSwatches(theme));
   const [tool, setTool] = useState<SketchTool>("pen");
   const [colorToken, setColorToken] = useState<string>("ink");
+  const [colorPopoverOpen, setColorPopoverOpen] = useState(false);
   const [penOnlyMode, setPenOnlyMode] = useState<boolean>(false);
   const [activeStroke, setActiveStroke] = useState<SketchStroke | null>(null);
   const [redoStack, setRedoStack] = useState<SketchStroke[]>([]);
@@ -254,11 +257,23 @@ export function SketchWidget({
 
   const activeSwatch = swatches.find((s) => s.token === colorToken) ?? swatches[0];
 
+  const handleSelectColor = (color: ReturnType<typeof parseColor>, closePopover?: boolean) => {
+    const hex = color.toString("hex").toLowerCase();
+    const matched = swatches.find((s) => s.hex.toLowerCase() === hex);
+    if (matched) {
+      setColorToken(matched.token);
+      if (tool === "eraser") setTool("pen");
+    }
+    if (closePopover) {
+      setColorPopoverOpen(false);
+    }
+  };
+
   return (
     <div className="flex flex-col h-full min-h-0">
       {/* Toolbar on crisp bg-surface so Switch OFF track and ToggleButtonGroup stay high-contrast */}
-      <div className="shrink-0 px-4 py-2 border-b border-separator bg-surface flex flex-wrap items-center justify-between gap-2">
-        <Toolbar aria-label="草稿纸工具" className="flex flex-wrap items-center gap-2">
+      <div className="shrink-0 px-3 md:px-4 py-2 border-b border-separator bg-surface flex flex-wrap items-center justify-between gap-2">
+        <Toolbar aria-label="草稿纸工具" className="flex items-center gap-1 md:gap-2">
           <ToggleButtonGroup
             size="sm"
             selectionMode="single"
@@ -300,31 +315,69 @@ export function SketchWidget({
             </Tooltip>
           </ToggleButtonGroup>
 
-          <ColorSwatchPicker
-            key={theme}
-            size="sm"
-            aria-label="笔迹颜色"
-            value={parseColor(activeSwatch.hex)}
-            onChange={(color) => {
-              const hex = color.toString("hex").toLowerCase();
-              const matched = swatches.find((s) => s.hex.toLowerCase() === hex);
-              if (matched) {
-                setColorToken(matched.token);
-                if (tool === "eraser") setTool("pen");
-              }
-            }}
-          >
-            {swatches.map((ink) => (
-              <ColorSwatchPicker.Item
-                key={`${theme}-${ink.token}-${ink.hex}`}
-                color={ink.hex}
-                aria-label={`颜色：${ink.label}`}
+          {/* Mobile (<768px): single compact active-color swatch button opening a HeroUI Popover */}
+          <div className="md:hidden">
+            <Popover isOpen={colorPopoverOpen} onOpenChange={setColorPopoverOpen}>
+              <Button
+                isIconOnly
+                size="sm"
+                variant="ghost"
+                aria-label={`笔迹颜色：${activeSwatch.label}`}
+                data-mobile-color-trigger="true"
               >
-                <ColorSwatchPicker.Swatch />
-                <ColorSwatchPicker.Indicator />
-              </ColorSwatchPicker.Item>
-            ))}
-          </ColorSwatchPicker>
+                <ColorSwatch
+                  color={parseColor(activeSwatch.hex)}
+                  size="xs"
+                  shape="circle"
+                  aria-hidden="true"
+                />
+              </Button>
+              <Popover.Content placement="bottom start" offset={6}>
+                <Popover.Dialog aria-label="选择笔迹颜色" className="p-2 flex items-center">
+                  <ColorSwatchPicker
+                    key={`mobile-${theme}`}
+                    size="md"
+                    aria-label="笔迹颜色"
+                    value={parseColor(activeSwatch.hex)}
+                    onChange={(color) => handleSelectColor(color, true)}
+                  >
+                    {swatches.map((ink) => (
+                      <ColorSwatchPicker.Item
+                        key={`mobile-${theme}-${ink.token}-${ink.hex}`}
+                        color={ink.hex}
+                        aria-label={`颜色：${ink.label}`}
+                      >
+                        <ColorSwatchPicker.Swatch />
+                        <ColorSwatchPicker.Indicator />
+                      </ColorSwatchPicker.Item>
+                    ))}
+                  </ColorSwatchPicker>
+                </Popover.Dialog>
+              </Popover.Content>
+            </Popover>
+          </div>
+
+          {/* Tablet / Desktop (>=768px): inline ColorSwatchPicker */}
+          <div className="hidden md:flex items-center">
+            <ColorSwatchPicker
+              key={theme}
+              size="sm"
+              aria-label="笔迹颜色"
+              value={parseColor(activeSwatch.hex)}
+              onChange={(color) => handleSelectColor(color)}
+            >
+              {swatches.map((ink) => (
+                <ColorSwatchPicker.Item
+                  key={`${theme}-${ink.token}-${ink.hex}`}
+                  color={ink.hex}
+                  aria-label={`颜色：${ink.label}`}
+                >
+                  <ColorSwatchPicker.Swatch />
+                  <ColorSwatchPicker.Indicator />
+                </ColorSwatchPicker.Item>
+              ))}
+            </ColorSwatchPicker>
+          </div>
 
           <Separator orientation="vertical" className="hidden md:block h-4" />
 
@@ -340,7 +393,7 @@ export function SketchWidget({
           </div>
         </Toolbar>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1 md:gap-2">
           {extraAction}
           <ButtonGroup size="sm" variant="ghost">
             <Tooltip delay={400}>

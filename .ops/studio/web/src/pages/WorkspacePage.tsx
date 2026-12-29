@@ -6,21 +6,28 @@ import {
   Chip,
   Dropdown,
   Label,
+  ListBox,
+  Popover,
+  Separator,
   Skeleton,
   Spinner,
-  Tabs,
   Toolbar,
-  Tooltip,
   toast,
 } from "@heroui/react";
 import {
+  BookOpen,
   Check,
   CheckCircle2,
+  ChevronDown,
   Circle,
+  ClipboardCheck,
+  FileText,
   HelpCircle,
+  MessageSquare,
   MoreHorizontal,
   PenLine,
   RefreshCw,
+  Sparkles,
 } from "lucide-react";
 import type {
   AiChatWidget as AiChatWidgetType,
@@ -40,7 +47,7 @@ import type {
   WidgetMasteryStatus,
   WsEvent,
 } from "@shared/types";
-import { AppShell } from "@/components/AppShell";
+import { AppShell, type AppShellOverflowItem } from "@/components/AppShell";
 import {
   InfiniteBoard,
   type FocusWidgetRequest,
@@ -83,6 +90,24 @@ function isTeachingWidget(w: Widget): w is TeachingWidget {
   if (w.type === "interactive-web") return true;
   if (w.type === "knowledge-card" && w.data.variant !== "annotation") return true;
   return false;
+}
+
+function renderWidgetTypeIcon(type: Widget["type"], className: string) {
+  switch (type) {
+    case "ai-chat":
+      return <MessageSquare className={className} aria-hidden="true" />;
+    case "knowledge-card":
+      return <BookOpen className={className} aria-hidden="true" />;
+    case "interactive-web":
+      return <Sparkles className={className} aria-hidden="true" />;
+    case "ink-group":
+    case "sketch":
+      return <PenLine className={className} aria-hidden="true" />;
+    case "quiz":
+      return <ClipboardCheck className={className} aria-hidden="true" />;
+    case "note":
+      return <FileText className={className} aria-hidden="true" />;
+  }
 }
 
 function findNextZ(widgets: Widget[]): number {
@@ -144,6 +169,7 @@ export function WorkspacePage() {
   const [highlightWidgetId, setHighlightWidgetId] = useState<string | null>(null);
   const [activeMobileWidgetId, setActiveMobileWidgetId] = useState<string | null>(null);
   const [mobileNewWidgetIds, setMobileNewWidgetIds] = useState<Set<string>>(new Set());
+  const [mobileSwitcherOpen, setMobileSwitcherOpen] = useState(false);
   const [isWidgetDragging, setIsWidgetDragging] = useState(false);
   const [selectedInkGroupId, setSelectedInkGroupId] = useState<string | null>(null);
   const [permissionRequest, setPermissionRequest] =
@@ -240,6 +266,7 @@ export function WorkspacePage() {
     setPermissionRequest(null);
     setSelectedInkGroupId(null);
     setMobileNewWidgetIds(new Set());
+    setMobileSwitcherOpen(false);
     setCountdownSec(null);
     setAutoTestDismissedSig(null);
     setAutoTestTriggeredSig(null);
@@ -1841,53 +1868,246 @@ export function WorkspacePage() {
       ? getObserveStateLabel(observeState)
       : "";
 
-  // Consolidated top bar overflow Dropdown (zero sprawling text buttons!)
-  const headerActions = workspace ? (
-    <Dropdown>
-      <Button isIconOnly variant="ghost" size="sm" aria-label="学习操作菜单">
-        <MoreHorizontal className="size-4" aria-hidden="true" />
-      </Button>
-      <Dropdown.Popover placement="bottom end" className="min-w-44">
-        <Dropdown.Menu
-          onAction={(key) => {
-            const id = String(key);
-            if (id === "start-test") void handleStartTest();
-            else if (id === "advanced") void handleQuickAction("advanced");
-            else if (id === "review") void handleQuickAction("review");
-            else if (id === "collapsed") setCollapsedModalOpen(true);
-          }}
-        >
-          <Dropdown.Item id="start-test" textValue="开始测试">
-            <Label>开始测试</Label>
-          </Dropdown.Item>
-          {isCompletedNode && workspace.node.effectiveLevel < 3 ? (
-            <Dropdown.Item id="advanced" textValue="挑战进阶">
-              <Label>挑战进阶</Label>
-            </Dropdown.Item>
-          ) : null}
-          {isCompletedNode ? (
-            <Dropdown.Item id="review" textValue="复习测试">
-              <Label>复习测试</Label>
-            </Dropdown.Item>
-          ) : null}
-          {collapsedWidgets.length > 0 ? (
-            <Dropdown.Item
-              id="collapsed"
-              textValue={`查看已替换旧卡（${collapsedWidgets.length}）`}
-            >
-              <Label>查看已替换旧卡（{collapsedWidgets.length}）</Label>
-            </Dropdown.Item>
-          ) : null}
-        </Dropdown.Menu>
-      </Dropdown.Popover>
-    </Dropdown>
-  ) : null;
+  // Consolidated top bar overflow items (shared between >=480px headerActions and <480px AppShell menu)
+  const workspaceOverflowItems: AppShellOverflowItem[] = workspace
+    ? [
+        {
+          id: "start-test",
+          label: "开始测试",
+          onAction: () => void handleStartTest(),
+        },
+        ...(isCompletedNode && workspace.node.effectiveLevel < 3
+          ? [
+              {
+                id: "advanced",
+                label: "挑战进阶",
+                onAction: () => void handleQuickAction("advanced"),
+              },
+            ]
+          : []),
+        ...(isCompletedNode
+          ? [
+              {
+                id: "review",
+                label: "复习测试",
+                onAction: () => void handleQuickAction("review"),
+              },
+            ]
+          : []),
+        ...(collapsedWidgets.length > 0
+          ? [
+              {
+                id: "collapsed",
+                label: `查看已替换旧卡（${collapsedWidgets.length}）`,
+                onAction: () => setCollapsedModalOpen(true),
+              },
+            ]
+          : []),
+      ]
+    : [];
+
+  const headerActions =
+    workspaceOverflowItems.length > 0 ? (
+      <Dropdown>
+        <Button isIconOnly variant="ghost" size="sm" aria-label="学习操作菜单">
+          <MoreHorizontal className="size-4" aria-hidden="true" />
+        </Button>
+        <Dropdown.Popover placement="bottom end" className="min-w-44">
+          <Dropdown.Menu
+            onAction={(key) => {
+              const found = workspaceOverflowItems.find((item) => item.id === String(key));
+              found?.onAction();
+            }}
+          >
+            {workspaceOverflowItems.map((item) => (
+              <Dropdown.Item
+                key={item.id}
+                id={item.id}
+                textValue={item.label}
+                variant={item.variant === "danger" ? "danger" : "default"}
+              >
+                <Label>{item.label}</Label>
+              </Dropdown.Item>
+            ))}
+          </Dropdown.Menu>
+        </Dropdown.Popover>
+      </Dropdown>
+    ) : null;
 
   const activeMobileWidget =
     visibleWidgets.find((w) => w.id === activeMobileWidgetId) ??
     aiChatWidget ??
     visibleWidgets[0] ??
     null;
+
+  const activeMobileIndex = activeMobileWidget
+    ? Math.max(0, visibleWidgets.findIndex((w) => w.id === activeMobileWidget.id))
+    : 0;
+
+  const hasOtherUnreadMobileWidget = activeMobileWidget
+    ? Array.from(mobileNewWidgetIds).some(
+        (id) => id !== activeMobileWidget.id && visibleWidgets.some((w) => w.id === id),
+      )
+    : mobileNewWidgetIds.size > 0;
+
+  const selectMobileWidget = (nextId: string) => {
+    setActiveMobileWidgetId(nextId);
+    if (mobileNewWidgetIds.has(nextId)) {
+      setMobileNewWidgetIds((curr) => {
+        const next = new Set(curr);
+        next.delete(nextId);
+        return next;
+      });
+    }
+  };
+
+  const activeMobileTitle = activeMobileWidget
+    ? activeMobileWidget.title || getWidgetTypeLabel(activeMobileWidget.type)
+    : "";
+
+  const mobileWidgetSwitcher = activeMobileWidget ? (
+    <Popover isOpen={mobileSwitcherOpen} onOpenChange={setMobileSwitcherOpen}>
+      <Button
+        variant="tertiary"
+        size="sm"
+        data-mobile-widget-switcher="true"
+        aria-label={`切换学习组件，当前：${activeMobileTitle}（第 ${activeMobileIndex + 1} 项，共 ${visibleWidgets.length} 项）`}
+        className="max-w-full min-w-0 justify-start gap-1 px-2"
+      >
+        {renderWidgetTypeIcon(activeMobileWidget.type, "size-4 shrink-0 text-muted")}
+        <span className="truncate text-sm font-medium text-foreground min-w-0">
+          {activeMobileTitle}
+        </span>
+        <span className="font-mono text-xs text-muted tabular-nums shrink-0">
+          {activeMobileIndex + 1}/{visibleWidgets.length}
+        </span>
+        {hasOtherUnreadMobileWidget ? (
+          <span
+            className="size-2 rounded-full bg-accent shrink-0"
+            aria-label="有新生成的组件"
+          />
+        ) : null}
+        <ChevronDown
+          className={`size-4 shrink-0 text-muted studio-motion ${
+            mobileSwitcherOpen ? "rotate-180" : "rotate-0"
+          }`}
+          aria-hidden="true"
+        />
+      </Button>
+
+      <Popover.Content
+        placement="bottom start"
+        offset={6}
+        className="w-[min(calc(100vw-24px),22rem)] p-0"
+      >
+        <Popover.Dialog className="p-2 flex flex-col gap-2 outline-none">
+          <div className="px-2 pt-1 flex items-center justify-between gap-2">
+            <Popover.Heading className="text-xs font-medium text-muted m-0">
+              学习组件
+            </Popover.Heading>
+            {teachingWidgets.length > 0 ? (
+              <Chip
+                size="sm"
+                variant="soft"
+                color={allUnderstood ? "success" : "default"}
+              >
+                <Chip.Label className="font-mono text-xs font-normal tabular-nums">
+                  {understoodCount}/{teachingWidgets.length} 已理解
+                </Chip.Label>
+              </Chip>
+            ) : null}
+          </div>
+
+          <div className="max-h-[min(60dvh,24rem)] overflow-y-auto">
+            <ListBox
+              aria-label="学习组件切换"
+              selectionMode="single"
+              selectedKeys={new Set([activeMobileWidget.id])}
+              onSelectionChange={(keys) => {
+                const picked = Array.from(keys)[0];
+                if (picked) {
+                  selectMobileWidget(String(picked));
+                }
+                setMobileSwitcherOpen(false);
+              }}
+            >
+              {visibleWidgets.map((w) => {
+                const title = w.title || getWidgetTypeLabel(w.type);
+                const isSelected = w.id === activeMobileWidget.id;
+                const isNew = mobileNewWidgetIds.has(w.id);
+                const isTeaching = isTeachingWidget(w);
+                const mastery = isTeaching ? (w.data.masteryStatus ?? "unread") : null;
+                const isAnnotationCard =
+                  w.type === "knowledge-card" && w.data.variant === "annotation";
+
+                return (
+                  <ListBox.Item
+                    key={w.id}
+                    id={w.id}
+                    textValue={title}
+                    className="data-[selected=true]:bg-accent-soft/50"
+                  >
+                    {renderWidgetTypeIcon(
+                      w.type,
+                      `size-4 shrink-0 ${isSelected ? "text-accent" : "text-muted"}`,
+                    )}
+                    <div className="flex-1 min-w-0">
+                      <Label
+                        className={`block line-clamp-2 text-sm leading-snug text-foreground ${
+                          isSelected ? "font-medium" : "font-normal"
+                        }`}
+                      >
+                        {title}
+                      </Label>
+                    </div>
+                    {isNew ? (
+                      <span
+                        className="size-2 rounded-full bg-accent shrink-0"
+                        aria-label="有新内容"
+                      />
+                    ) : null}
+                    {mastery === "understood" ? (
+                      <CheckCircle2
+                        className="size-4 text-success shrink-0"
+                        aria-label="已理解"
+                      />
+                    ) : mastery === "confused" ? (
+                      <HelpCircle
+                        className="size-4 text-warning shrink-0"
+                        aria-label="未理解"
+                      />
+                    ) : null}
+                    {isAnnotationCard ? (
+                      <Chip size="sm" color="danger" variant="soft" className="shrink-0">
+                        <Chip.Label>批注</Chip.Label>
+                      </Chip>
+                    ) : null}
+                    <ListBox.ItemIndicator />
+                  </ListBox.Item>
+                );
+              })}
+            </ListBox>
+          </div>
+
+          <Separator />
+
+          <Button
+            fullWidth
+            variant="ghost"
+            size="sm"
+            className="justify-start px-2"
+            onPress={() => {
+              setMobileSwitcherOpen(false);
+              handleAddMobileInk();
+            }}
+          >
+            <PenLine className="size-4 text-muted" aria-hidden="true" />
+            <span>新建手绘笔记</span>
+          </Button>
+        </Popover.Dialog>
+      </Popover.Content>
+    </Popover>
+  ) : null;
 
   return (
     <AppShell
@@ -1938,6 +2158,7 @@ export function WorkspacePage() {
         ) : null
       }
       headerActions={headerActions}
+      mobileOverflowItems={workspaceOverflowItems}
       fullBleed={!loading && !error}
     >
       {loading ? (
@@ -2067,93 +2288,36 @@ export function WorkspacePage() {
               )}
             </InfiniteBoard>
           ) : (
-            /* <768px (320px–767px): Clean Mobile Component Switcher using HeroUI Tabs */
+            /* <768px (320px–767px): Single-Bar Top Popover Widget Switcher */
             <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
-              <div className="shrink-0 px-2 py-2 border-b border-separator bg-surface flex items-center gap-2">
-                <Tabs
-                  selectedKey={activeMobileWidget?.id ?? ""}
-                  onSelectionChange={(key) => {
-                    const nextId = String(key);
-                    setActiveMobileWidgetId(nextId);
-                    if (mobileNewWidgetIds.has(nextId)) {
-                      setMobileNewWidgetIds((curr) => {
-                        const next = new Set(curr);
-                        next.delete(nextId);
-                        return next;
-                      });
-                    }
-                  }}
-                  className="flex-1 min-w-0"
+              {activeMobileWidget ? (
+                <WidgetFrame
+                  key={activeMobileWidget.id}
+                  widget={activeMobileWidget}
+                  mode="mobile"
+                  zoom={1}
+                  isHighlighted={highlightWidgetId === activeMobileWidget.id}
+                  isFullscreen={fullscreenWidgetId === activeMobileWidget.id}
+                  onToggleFullscreen={() =>
+                    setFullscreenWidgetId((curr) =>
+                      curr === activeMobileWidget.id ? null : activeMobileWidget.id,
+                    )
+                  }
+                  onBringToFront={() => {}}
+                  onLayoutChange={() => {}}
+                  onInteractChange={() => {}}
+                  onRemove={
+                    activeMobileWidget.type === "ai-chat"
+                      ? undefined
+                      : () => handleRemoveWidget(activeMobileWidget.id)
+                  }
+                  overflowItems={buildWidgetOverflowItems(activeMobileWidget)}
+                  headerLeft={mobileWidgetSwitcher}
+                  headerExtra={renderMasteryControl(activeMobileWidget)}
                 >
-                  <Tabs.ListContainer>
-                    <Tabs.List aria-label="学习组件切换">
-                      {visibleWidgets.map((w) => {
-                        const isNew = mobileNewWidgetIds.has(w.id);
-                        return (
-                          <Tabs.Tab key={w.id} id={w.id} className="w-auto shrink-0">
-                            <span className="max-w-32 truncate">
-                              {w.title || getWidgetTypeLabel(w.type)}
-                            </span>
-                            {isNew ? (
-                              <span
-                                className="ms-2 h-2 w-2 rounded-full bg-accent shrink-0"
-                                aria-label="有新内容"
-                              />
-                            ) : null}
-                            <Tabs.Indicator />
-                          </Tabs.Tab>
-                        );
-                      })}
-                    </Tabs.List>
-                  </Tabs.ListContainer>
-                </Tabs>
-
-                <Tooltip delay={400}>
-                  <Button
-                    isIconOnly
-                    size="sm"
-                    variant="secondary"
-                    aria-label="新建手绘笔记"
-                    onPress={handleAddMobileInk}
-                    className="shrink-0"
-                  >
-                    <PenLine className="size-4" aria-hidden="true" />
-                  </Button>
-                  <Tooltip.Content>
-                    <p>新建手绘笔记</p>
-                  </Tooltip.Content>
-                </Tooltip>
-              </div>
-
-              <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
-                {activeMobileWidget ? (
-                  <WidgetFrame
-                    key={activeMobileWidget.id}
-                    widget={activeMobileWidget}
-                    mode="mobile"
-                    zoom={1}
-                    isHighlighted={highlightWidgetId === activeMobileWidget.id}
-                    isFullscreen={fullscreenWidgetId === activeMobileWidget.id}
-                    onToggleFullscreen={() =>
-                      setFullscreenWidgetId((curr) =>
-                        curr === activeMobileWidget.id ? null : activeMobileWidget.id,
-                      )
-                    }
-                    onBringToFront={() => {}}
-                    onLayoutChange={() => {}}
-                    onInteractChange={() => {}}
-                    onRemove={
-                      activeMobileWidget.type === "ai-chat"
-                        ? undefined
-                        : () => handleRemoveWidget(activeMobileWidget.id)
-                    }
-                    overflowItems={buildWidgetOverflowItems(activeMobileWidget)}
-                    headerExtra={renderMasteryControl(activeMobileWidget)}
-                  >
-                    {renderWidgetBody(activeMobileWidget, false)}
-                  </WidgetFrame>
-                ) : null}
-              </div>
+                  {renderWidgetBody(activeMobileWidget, false)}
+                </WidgetFrame>
+              ) : null}
             </div>
           )}
 

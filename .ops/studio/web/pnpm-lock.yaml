@@ -11,6 +11,9 @@ importers:
       '@dagrejs/dagre':
         specifier: ^3.1.5
         version: 3.1.5
+      '@fontsource/noto-sans-sc':
+        specifier: ^6.0.1
+        version: 6.0.1
       '@heroui/react':
         specifier: ^3.2.9
         version: 3.2.9(@internationalized/date@3.12.4)(react-aria-components@1.23.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-aria@3.54.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(tailwindcss@4.3.5)
@@ -29,6 +32,9 @@ importers:
       lucide-react:
         specifier: ^1.96.0
         version: 1.96.0(@types/react@19.3.4)(react@19.3.1)
+      lxgw-wenkai-webfont:
+        specifier: ^1.7.0
+        version: 1.7.0
       perfect-freehand:
         specifier: ^1.2.3
         version: 1.2.3
@@ -334,6 +340,9 @@ packages:
     engines: {node: '>=18'}
     cpu: [x64]
     os: [win32]
+
+  '@fontsource/noto-sans-sc@6.0.1':
+    resolution: {integrity: sha512-MDEIbVEUVNUFjF5cX1UgdPS7vdYVans8DOZl2K44C6WYP6af/u+3bOBKNdrIywq1ovhHo+fQIrnGxHKzHd6nig==}
 
   '@heroui/react@3.2.9':
     resolution: {integrity: sha512-VNsZQaLj8k8hF14hjiwU6+n5VD97wYOV09Z4VohVRR8RAPGSVu6wy1Ux/vjvB08si4J44BC0olkox4FPbCw1hA==}
@@ -1069,6 +1078,9 @@ packages:
       '@types/react':
         optional: true
 
+  lxgw-wenkai-webfont@1.7.0:
+    resolution: {integrity: sha512-kVJmT4xMAyOLhG6q0w63wJkVU7RP8UMQRGoAWj9tnpzL7sWFFYiEHBdUQyW9myqBQFa5SQfWfa2VLYF4IJBL5g==}
+
   magic-string@1.5.3:
     resolution: {integrity: sha512-0sEF9Kk18C0lziFk/Dkn8b3q4pCSNp19gNJeWY1FfjMFAjIgq/PgGCq9qzwoTRSVNRkR+lNG0lM7wnsncgmB1w==}
 
@@ -1711,6 +1723,8 @@ snapshots:
 
   '@esbuild/win32-x64@0.28.2':
     optional: true
+
+  '@fontsource/noto-sans-sc@6.0.1': {}
 
   '@heroui/react@3.2.9(@internationalized/date@3.12.4)(react-aria-components@1.23.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-aria@3.54.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(tailwindcss@4.3.5)':
     dependencies:
@@ -2388,6 +2402,8 @@ snapshots:
       react: 19.3.1
     optionalDependencies:
       '@types/react': 19.3.4
+
+  lxgw-wenkai-webfont@1.7.0: {}
 
   magic-string@1.5.3:
     dependencies:

@@ -9,7 +9,12 @@ import {
   Tabs,
   toast,
 } from "@heroui/react";
-import type { StudioSettings, ThemePreference } from "@shared/types";
+import type {
+  FontFamilyPreference,
+  FontSizePreference,
+  StudioSettings,
+  ThemePreference,
+} from "@shared/types";
 import { useStudioSettings } from "@/lib/settings";
 
 interface SettingsModalProps {
@@ -147,21 +152,101 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
               >
                 <Tabs.ListContainer>
                   <Tabs.List aria-labelledby="settings-theme-label">
-                    <Tabs.Tab id="system">
+                    <Tabs.Tab id="system" className="px-2 xs:px-4 whitespace-nowrap">
                       跟随系统
                       <Tabs.Indicator />
                     </Tabs.Tab>
-                    <Tabs.Tab id="light">
+                    <Tabs.Tab id="light" className="px-2 xs:px-4 whitespace-nowrap">
                       浅色
                       <Tabs.Indicator />
                     </Tabs.Tab>
-                    <Tabs.Tab id="dark">
+                    <Tabs.Tab id="dark" className="px-2 xs:px-4 whitespace-nowrap">
                       深色
                       <Tabs.Indicator />
                     </Tabs.Tab>
                   </Tabs.List>
                 </Tabs.ListContainer>
               </Tabs>
+            </div>
+
+            <Separator />
+
+            <div className="flex flex-col gap-4">
+              <div className="flex flex-col gap-2">
+                <Label
+                  id="settings-font-size-label"
+                  className="text-sm font-medium text-foreground"
+                >
+                  阅读字号
+                </Label>
+                <Tabs
+                  selectedKey={settings.fontSize}
+                  isDisabled={saving}
+                  onSelectionChange={(key) => {
+                    const val = String(key);
+                    if (val === "sm" || val === "md" || val === "lg" || val === "xl") {
+                      void applyChange({ fontSize: val as FontSizePreference });
+                    }
+                  }}
+                >
+                  <Tabs.ListContainer>
+                    <Tabs.List aria-labelledby="settings-font-size-label">
+                      <Tabs.Tab id="sm" className="px-2 xs:px-4 whitespace-nowrap">
+                        小
+                        <Tabs.Indicator />
+                      </Tabs.Tab>
+                      <Tabs.Tab id="md" className="px-2 xs:px-4 whitespace-nowrap">
+                        标准
+                        <Tabs.Indicator />
+                      </Tabs.Tab>
+                      <Tabs.Tab id="lg" className="px-2 xs:px-4 whitespace-nowrap">
+                        大
+                        <Tabs.Indicator />
+                      </Tabs.Tab>
+                      <Tabs.Tab id="xl" className="px-2 xs:px-4 whitespace-nowrap">
+                        特大
+                        <Tabs.Indicator />
+                      </Tabs.Tab>
+                    </Tabs.List>
+                  </Tabs.ListContainer>
+                </Tabs>
+              </div>
+
+              <div className="flex flex-col gap-2">
+                <Label
+                  id="settings-font-family-label"
+                  className="text-sm font-medium text-foreground"
+                >
+                  阅读字体
+                </Label>
+                <Tabs
+                  selectedKey={settings.fontFamily}
+                  isDisabled={saving}
+                  onSelectionChange={(key) => {
+                    const val = String(key);
+                    if (val === "noto-sans" || val === "system" || val === "wenkai") {
+                      void applyChange({ fontFamily: val as FontFamilyPreference });
+                    }
+                  }}
+                >
+                  <Tabs.ListContainer>
+                    <Tabs.List aria-labelledby="settings-font-family-label">
+                      <Tabs.Tab id="noto-sans" className="px-2 xs:px-4 whitespace-nowrap">
+                        思源黑体
+                        <Tabs.Indicator />
+                      </Tabs.Tab>
+                      <Tabs.Tab id="system" className="px-2 xs:px-4 whitespace-nowrap">
+                        系统默认
+                        <Tabs.Indicator />
+                      </Tabs.Tab>
+                      <Tabs.Tab id="wenkai" className="px-2 xs:px-4 whitespace-nowrap">
+                        霞鹜文楷
+                        <Tabs.Indicator />
+                      </Tabs.Tab>
+                    </Tabs.List>
+                  </Tabs.ListContainer>
+                </Tabs>
+              </div>
             </div>
           </Modal.Body>
 

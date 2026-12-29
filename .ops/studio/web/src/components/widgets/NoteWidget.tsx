@@ -24,8 +24,10 @@ export function NoteWidget({ widget, slug }: NoteWidgetProps) {
   }
 
   return (
-    <ScrollShadow className="flex-1 min-h-0 p-4 md:p-6 select-text">
-      <RichMarkdown markdown={content} slug={slug} />
+    <ScrollShadow className="flex-1 min-h-0 p-4 md:p-5 select-text">
+      <div className="studio-reading-measure flex flex-col gap-4">
+        <RichMarkdown markdown={content} slug={slug} />
+      </div>
     </ScrollShadow>
   );
 }

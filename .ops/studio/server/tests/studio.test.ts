@@ -1408,6 +1408,8 @@ test('V1.1 Settings API, ink-group freehand observe, clarify_widget attempts, an
       penIdleDelayMs: 3000,
       penOnly: false,
       theme: 'system',
+      fontSize: 'md',
+      fontFamily: 'noto-sans',
     });
 
     const putSettingsRes = await fetch(`${baseUrl}/api/settings`, {
@@ -1418,6 +1420,8 @@ test('V1.1 Settings API, ink-group freehand observe, clarify_widget attempts, an
         penIdleDelayMs: 5000,
         penOnly: true,
         theme: 'dark',
+        fontSize: 'lg',
+        fontFamily: 'wenkai',
       }),
     });
     assert.equal(putSettingsRes.status, 200);
@@ -1427,12 +1431,66 @@ test('V1.1 Settings API, ink-group freehand observe, clarify_widget attempts, an
       penIdleDelayMs: 5000,
       penOnly: true,
       theme: 'dark',
+      fontSize: 'lg',
+      fontFamily: 'wenkai',
     });
 
     const persistedFile = JSON.parse(
       await fs.readFile(path.join(tmp.vaultRoot, '.ops/studio/.runtime/settings.json'), 'utf-8')
     ) as StudioSettings;
     assert.deepEqual(persistedFile, savedSettings);
+
+    // Invalid fontSize / fontFamily / theme values are ignored without clobbering saved values
+    const invalidSettingsRes = await fetch(`${baseUrl}/api/settings`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        fontSize: 'xxl',
+        fontFamily: 'comic-sans',
+        theme: 'neon',
+      }),
+    });
+    assert.equal(invalidSettingsRes.status, 200);
+    const afterInvalidSettings = (await invalidSettingsRes.json()) as StudioSettings;
+    assert.deepEqual(afterInvalidSettings, savedSettings);
+
+    // Partial update of fontSize & fontFamily persists cleanly
+    const partialFontRes = await fetch(`${baseUrl}/api/settings`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        fontSize: 'xl',
+        fontFamily: 'system',
+      }),
+    });
+    assert.equal(partialFontRes.status, 200);
+    const afterPartialFont = (await partialFontRes.json()) as StudioSettings;
+    assert.equal(afterPartialFont.fontSize, 'xl');
+    assert.equal(afterPartialFont.fontFamily, 'system');
+    assert.equal(afterPartialFont.theme, 'dark');
+
+    // Legacy settings.json without fontSize/fontFamily falls back to defaults cleanly
+    await fs.writeFile(
+      path.join(tmp.vaultRoot, '.ops/studio/.runtime/settings.json'),
+      JSON.stringify({
+        autoObserveOnPenIdle: false,
+        penIdleDelayMs: 5000,
+        penOnly: true,
+        theme: 'light',
+      }),
+      'utf-8'
+    );
+    const legacyRes = await fetch(`${baseUrl}/api/settings`);
+    assert.equal(legacyRes.status, 200);
+    const legacySettings = (await legacyRes.json()) as StudioSettings;
+    assert.deepEqual(legacySettings, {
+      autoObserveOnPenIdle: false,
+      penIdleDelayMs: 5000,
+      penOnly: true,
+      theme: 'light',
+      fontSize: 'md',
+      fontFamily: 'noto-sans',
+    });
 
     // 2) pen_idle_observe respects settings.autoObserveOnPenIdle === false
     const disabledObs = await fetch(`${baseUrl}/api/nodes/demo-topic/n1/intent`, {

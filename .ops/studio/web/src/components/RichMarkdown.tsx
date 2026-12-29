@@ -1,10 +1,18 @@
-import { useMemo, type ComponentProps } from "react";
+import {
+  Children,
+  isValidElement,
+  useMemo,
+  type ComponentProps,
+  type ComponentType,
+  type ReactNode,
+} from "react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 import rehypeRaw from "rehype-raw";
 import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
 import rehypeKatex from "rehype-katex";
+import { Bookmark, Info, Lightbulb, OctagonAlert, TriangleAlert } from "lucide-react";
 
 interface RichMarkdownProps {
   markdown: string;
@@ -12,6 +20,24 @@ interface RichMarkdownProps {
   className?: string;
   inline?: boolean;
 }
+
+type CalloutKind = "NOTE" | "TIP" | "WARNING" | "CAUTION" | "IMPORTANT";
+
+interface CalloutMeta {
+  variant: "note" | "tip" | "warning" | "caution" | "important";
+  defaultTitle: string;
+  Icon: ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
+}
+
+const CALLOUT_CONFIG: Record<CalloutKind, CalloutMeta> = {
+  NOTE: { variant: "note", defaultTitle: "说明", Icon: Info },
+  IMPORTANT: { variant: "important", defaultTitle: "重点", Icon: Bookmark },
+  TIP: { variant: "tip", defaultTitle: "提示", Icon: Lightbulb },
+  WARNING: { variant: "warning", defaultTitle: "注意", Icon: TriangleAlert },
+  CAUTION: { variant: "caution", defaultTitle: "警示", Icon: OctagonAlert },
+};
+
+const CALLOUT_PREFIX_RE = /^\[!(NOTE|TIP|WARNING|CAUTION|IMPORTANT)\]([ \t]*)/i;
 
 const STUDIO_SANITIZE_SCHEMA = {
   ...defaultSchema,
@@ -58,6 +84,85 @@ function resolveImageSrc(src: string | undefined, slug?: string): string {
     return `/api/roadmaps/${encodeURIComponent(slug)}/assets/${assetRel}`;
   }
   return `/api/roadmaps/${encodeURIComponent(slug)}/assets/${cleaned}`;
+}
+
+function hasNonEmptyNodes(nodes: ReactNode[]): boolean {
+  return nodes.some((node) => {
+    if (typeof node === "string") return node.trim().length > 0;
+    return node !== null && node !== undefined && node !== false;
+  });
+}
+
+function parseObsidianCallout(children: ReactNode): {
+  kind: CalloutKind;
+  customTitle: ReactNode[];
+  firstBodyNodes: ReactNode[];
+  restBlocks: ReactNode[];
+} | null {
+  const blockNodes = Children.toArray(children);
+  const firstIdx = blockNodes.findIndex(
+    (node) => !(typeof node === "string" && node.trim() === ""),
+  );
+  if (firstIdx === -1) return null;
+
+  const firstBlock = blockNodes[firstIdx];
+  if (!isValidElement<{ children?: ReactNode }>(firstBlock) || firstBlock.type !== "p") {
+    return null;
+  }
+
+  const pChildren = Children.toArray(firstBlock.props.children);
+  if (pChildren.length === 0 || typeof pChildren[0] !== "string") {
+    return null;
+  }
+
+  const match = pChildren[0].match(CALLOUT_PREFIX_RE);
+  if (!match) return null;
+
+  const kind = match[1].toUpperCase() as CalloutKind;
+  const remainderFirst = pChildren[0].slice(match[0].length);
+  const items: ReactNode[] = [
+    ...(remainderFirst.length > 0 ? [remainderFirst] : []),
+    ...pChildren.slice(1),
+  ];
+
+  const customTitle: ReactNode[] = [];
+  const firstBodyNodes: ReactNode[] = [];
+  let splitDone = false;
+
+  for (const item of items) {
+    if (splitDone) {
+      firstBodyNodes.push(item);
+      continue;
+    }
+
+    if (typeof item === "string") {
+      const nlIdx = item.indexOf("\n");
+      if (nlIdx !== -1) {
+        const before = item.slice(0, nlIdx).trimEnd();
+        const after = item.slice(nlIdx + 1).replace(/^\n+/, "");
+        if (before.length > 0) customTitle.push(before);
+        if (after.length > 0) firstBodyNodes.push(after);
+        splitDone = true;
+      } else {
+        customTitle.push(item);
+      }
+    } else if (isValidElement(item) && item.type === "br") {
+      splitDone = true;
+    } else {
+      customTitle.push(item);
+    }
+  }
+
+  const restBlocks = blockNodes
+    .slice(firstIdx + 1)
+    .filter((node) => !(typeof node === "string" && node.trim() === ""));
+
+  return {
+    kind,
+    customTitle,
+    firstBodyNodes,
+    restBlocks,
+  };
 }
 
 /**
@@ -144,6 +249,39 @@ export function RichMarkdown({ markdown, slug, className, inline = false }: Rich
         remarkPlugins={REMARK_PLUGINS}
         rehypePlugins={REHYPE_PLUGINS}
         components={{
+          blockquote: ({ children, ...rest }) => {
+            const callout = parseObsidianCallout(children);
+            if (!callout) {
+              return <blockquote {...rest}>{children}</blockquote>;
+            }
+            const meta = CALLOUT_CONFIG[callout.kind];
+            const { Icon } = meta;
+            const hasCustomTitle = hasNonEmptyNodes(callout.customTitle);
+            const hasFirstBody = hasNonEmptyNodes(callout.firstBodyNodes);
+            const hasBody = hasFirstBody || callout.restBlocks.length > 0;
+            return (
+              <aside
+                className={`studio-callout studio-callout-${meta.variant}`}
+                data-callout={meta.variant}
+              >
+                <div className="studio-callout-title">
+                  <Icon className="studio-callout-icon" aria-hidden />
+                  <span>{hasCustomTitle ? callout.customTitle : meta.defaultTitle}</span>
+                </div>
+                {hasBody ? (
+                  <div className="studio-callout-body">
+                    {hasFirstBody ? <p>{callout.firstBodyNodes}</p> : null}
+                    {callout.restBlocks}
+                  </div>
+                ) : null}
+              </aside>
+            );
+          },
+          table: ({ children, ...rest }) => (
+            <div className="studio-table-wrap">
+              <table {...rest}>{children}</table>
+            </div>
+          ),
           img: ({ src, alt, ...rest }) => (
             <img
               {...rest}

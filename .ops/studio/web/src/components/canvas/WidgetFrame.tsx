@@ -24,6 +24,7 @@ interface WidgetFrameProps {
   onInteractChange: (interacting: boolean) => void;
   onRemove?: () => void;
   overflowItems?: OverflowMenuItem[];
+  headerLeft?: ReactNode;
   headerExtra?: ReactNode;
   children: ReactNode;
 }
@@ -32,7 +33,7 @@ const MIN_WIDTH = 320;
 const MIN_HEIGHT = 240;
 const MINIMIZED_HEIGHT = 48;
 const INTERACTIVE_HEADER_SELECTOR =
-  "button, input, textarea, a, [role='button'], [role='switch'], [role='menuitem'], [data-slot='dropdown-trigger']";
+  "button, input, textarea, a, [role='button'], [role='switch'], [role='menuitem'], [data-slot='dropdown-trigger'], [data-slot='popover-trigger']";
 const INTERACTIVE_BODY_SELECTOR =
   "button, a, input, textarea, select, label, summary, [role='button'], [role='radio'], [role='checkbox'], [role='menuitem'], [role='slider'], [contenteditable='true']";
 
@@ -48,6 +49,7 @@ export function WidgetFrame({
   onInteractChange,
   onRemove,
   overflowItems,
+  headerLeft,
   headerExtra,
   children,
 }: WidgetFrameProps) {
@@ -216,24 +218,30 @@ export function WidgetFrame({
       : []),
   ];
 
+  const isDragging =
+    draftLayout !== null &&
+    (draftLayout.x !== widget.layout.x || draftLayout.y !== widget.layout.y);
+
   const wrapperStyle: React.CSSProperties | undefined = isFullscreen
     ? undefined
     : mode === "board"
       ? {
           position: "absolute",
-          left: 0,
-          top: 0,
+          left: widget.layout.x,
+          top: widget.layout.y,
           width: activeLayout.w,
           height: isMinimized ? MINIMIZED_HEIGHT : activeLayout.h,
           zIndex: activeLayout.z,
-          transform: `translate3d(${activeLayout.x}px, ${activeLayout.y}px, 0)`,
+          transform: isDragging
+            ? `translate(${draftLayout.x - widget.layout.x}px, ${draftLayout.y - widget.layout.y}px)`
+            : undefined,
         }
       : undefined;
 
   const wrapperClass = isFullscreen
     ? "fixed inset-0 z-50 flex flex-col bg-background p-0 md:p-4"
     : mode === "board"
-      ? "will-change-transform"
+      ? undefined
       : "w-full h-full flex flex-col min-h-0";
 
   const frameContent = (
@@ -243,6 +251,7 @@ export function WidgetFrame({
       data-widget-id={widget.id}
       data-widget-type={widget.type}
       data-widget-minimized={isMinimized ? "true" : "false"}
+      data-widget-fullscreen={isFullscreen ? "true" : "false"}
       onPointerDown={mode === "board" && !isFullscreen ? onBringToFront : undefined}
     >
       <Surface
@@ -262,13 +271,15 @@ export function WidgetFrame({
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerUp}
           onDoubleClick={handleHeaderDoubleClick}
-          className={`h-12 shrink-0 px-4 flex items-center justify-between gap-2 select-none ${
+          className={`h-12 shrink-0 ${
+            headerLeft && !isFullscreen ? "pl-2 pr-4" : "px-4"
+          } flex items-center justify-between gap-2 select-none ${
             isMinimized ? "" : "border-b border-separator"
           } ${
             mode === "board" && !isFullscreen ? "cursor-grab active:cursor-grabbing" : ""
           }`}
         >
-          <div className="flex items-center gap-2 min-w-0">
+          <div className="flex items-center gap-2 min-w-0 flex-1">
             {mode === "board" && !isFullscreen ? (
               <Tooltip delay={400}>
                 <Button
@@ -291,11 +302,15 @@ export function WidgetFrame({
                 </Tooltip.Content>
               </Tooltip>
             ) : null}
-            <span className="text-sm font-medium truncate text-foreground">
-              {widgetTitle}
-            </span>
+            {headerLeft && !isFullscreen ? (
+              headerLeft
+            ) : (
+              <span className="text-sm font-medium truncate text-foreground">
+                {widgetTitle}
+              </span>
+            )}
             {isAnnotation ? (
-              <Chip size="sm" color="danger" variant="soft">
+              <Chip size="sm" color="danger" variant="soft" className="shrink-0">
                 <Chip.Label>批注</Chip.Label>
               </Chip>
             ) : null}

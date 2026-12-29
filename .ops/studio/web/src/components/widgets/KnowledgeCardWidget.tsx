@@ -11,8 +11,8 @@ export function KnowledgeCardWidget({ widget, slug }: KnowledgeCardWidgetProps) 
   const { markdown, tags } = widget.data;
 
   return (
-    <ScrollShadow className="flex-1 min-h-0 p-4 select-text">
-      <div className="flex flex-col gap-4">
+    <ScrollShadow className="flex-1 min-h-0 p-4 md:p-5 select-text">
+      <div className="studio-reading-measure flex flex-col gap-4">
         <RichMarkdown markdown={markdown} slug={slug} />
         {tags && tags.length > 0 ? (
           <>

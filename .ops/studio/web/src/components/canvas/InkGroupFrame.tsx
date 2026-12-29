@@ -60,6 +60,9 @@ export function InkGroupFrame({
   } | null>(null);
 
   const activeLayout = draftLayout ?? widget.layout;
+  const isDragging =
+    draftLayout !== null &&
+    (draftLayout.x !== widget.layout.x || draftLayout.y !== widget.layout.y);
 
   useEffect(() => {
     if (!isFullscreen) return;
@@ -265,15 +268,17 @@ export function InkGroupFrame({
       }}
       style={{
         position: "absolute",
-        left: 0,
-        top: 0,
+        left: widget.layout.x,
+        top: widget.layout.y,
         width: activeLayout.w,
         height: activeLayout.h,
         zIndex: activeLayout.z,
-        transform: `translate3d(${activeLayout.x}px, ${activeLayout.y}px, 0)`,
+        transform: isDragging
+          ? `translate(${draftLayout.x - widget.layout.x}px, ${draftLayout.y - widget.layout.y}px)`
+          : undefined,
         pointerEvents: isInteractiveSelect ? "auto" : "none",
       }}
-      className={`will-change-transform select-none ${
+      className={`select-none ${
         isInteractiveSelect ? "cursor-pointer" : ""
       } ${
         isSelected

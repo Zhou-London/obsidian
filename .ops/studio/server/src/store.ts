@@ -7,6 +7,8 @@ import type {
   BoardState,
   BoardViewport,
   ChatMessage,
+  FontFamilyPreference,
+  FontSizePreference,
   NoteWidget,
   StudioSettings,
   ThemePreference,
@@ -19,6 +21,8 @@ export const DEFAULT_STUDIO_SETTINGS: StudioSettings = {
   penIdleDelayMs: 3000,
   penOnly: false,
   theme: 'system',
+  fontSize: 'md',
+  fontFamily: 'noto-sans',
 };
 
 export function normalizeStudioSettings(
@@ -39,7 +43,17 @@ export function normalizeStudioSettings(
   const rawTheme = src.theme;
   const theme: ThemePreference =
     rawTheme === 'light' || rawTheme === 'dark' || rawTheme === 'system' ? rawTheme : base.theme;
-  return { autoObserveOnPenIdle, penIdleDelayMs, penOnly, theme };
+  const rawFontSize = src.fontSize;
+  const fontSize: FontSizePreference =
+    rawFontSize === 'sm' || rawFontSize === 'md' || rawFontSize === 'lg' || rawFontSize === 'xl'
+      ? rawFontSize
+      : base.fontSize;
+  const rawFontFamily = src.fontFamily;
+  const fontFamily: FontFamilyPreference =
+    rawFontFamily === 'noto-sans' || rawFontFamily === 'system' || rawFontFamily === 'wenkai'
+      ? rawFontFamily
+      : base.fontFamily;
+  return { autoObserveOnPenIdle, penIdleDelayMs, penOnly, theme, fontSize, fontFamily };
 }
 
 const SAFE_ID_RE = /^[a-zA-Z0-9_-]{1,64}$/;

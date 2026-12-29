@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   Alert,
   Button,
@@ -64,6 +64,7 @@ export function AiChatWidget({
   const [voiceError, setVoiceError] = useState<string | null>(null);
 
   const scrollEndRef = useRef<HTMLDivElement | null>(null);
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const speechRef = useRef<InstanceType<SpeechRecognitionCtor> | null>(null);
@@ -73,6 +74,17 @@ export function AiChatWidget({
   useEffect(() => {
     scrollEndRef.current?.scrollIntoView({ behavior: "auto", block: "end" });
   }, [messages.length, messages[messages.length - 1]?.text]);
+
+  useLayoutEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    if (!inputText) {
+      el.style.height = "";
+      return;
+    }
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 128)}px`;
+  }, [inputText]);
 
   useEffect(() => {
     return () => {
@@ -212,8 +224,8 @@ export function AiChatWidget({
   return (
     <div className="flex flex-col h-full min-h-0">
       {/* Messages feed */}
-      <ScrollShadow className="flex-1 min-h-0 p-4 select-text">
-        <div className="flex flex-col gap-4">
+      <ScrollShadow className="flex-1 min-h-0 p-4 md:p-5 select-text">
+        <div className="studio-reading-measure flex flex-col gap-5">
           {messages.length === 0 ? (
             <div className="flex flex-col items-center justify-center gap-4 text-center py-8">
               <p className="text-sm text-muted m-0">
@@ -221,7 +233,7 @@ export function AiChatWidget({
               </p>
             </div>
           ) : (
-            messages.map((msg) => {
+            messages.map((msg, index) => {
               const isUser = msg.role === "user";
               const tools = msg.toolEvents ?? [];
               const runningTool = tools.find((t) => t.status === "running");
@@ -229,7 +241,9 @@ export function AiChatWidget({
               return (
                 <div
                   key={msg.id}
-                  className={`flex flex-col gap-2 ${isUser ? "items-end" : "items-start"}`}
+                  className={`flex flex-col gap-2 ${isUser ? "items-end" : "items-start"}${
+                    isUser && index > 0 ? " pt-5 border-t border-separator/70" : ""
+                  }`}
                 >
                   {!isUser && tools.length > 0 ? (
                     <Disclosure className="w-full max-w-full">
@@ -297,12 +311,12 @@ export function AiChatWidget({
                   {isUser ? (
                     <Surface
                       variant="secondary"
-                      className="max-w-[85%] rounded-2xl px-4 py-2 text-sm text-foreground"
+                      className="max-w-[88%] md:max-w-[85%] rounded-2xl px-4 py-2 text-foreground"
                     >
                       <RichMarkdown markdown={msg.text} slug={slug} />
                     </Surface>
                   ) : (
-                    <div className="w-full text-sm text-foreground">
+                    <div className="w-full min-w-0 text-foreground">
                       {msg.text ? (
                         <RichMarkdown markdown={msg.text} slug={slug} />
                       ) : msg.streaming ? (
@@ -322,7 +336,7 @@ export function AiChatWidget({
       </ScrollShadow>
 
       {/* Input area with external Label and instant validation */}
-      <div className="shrink-0 p-4 border-t border-separator bg-surface flex flex-col gap-2">
+      <div className="shrink-0 p-3 md:p-4 border-t border-separator bg-surface flex flex-col gap-2">
         {voiceError ? (
           <Alert status="danger">
             <Alert.Indicator />
@@ -341,19 +355,20 @@ export function AiChatWidget({
             if (inputError && val.trim()) setInputError(null);
           }}
         >
-          <Label className="text-xs font-medium text-muted">提问或作答</Label>
+          <Label className="text-xs font-medium text-muted leading-none">提问或作答</Label>
           <div className="flex items-end gap-2">
             <TextArea
+              ref={textareaRef}
               variant="secondary"
-              rows={2}
-              placeholder="输入问题，或按回车发送"
+              rows={1}
+              placeholder="输入问题…"
               onKeyDown={(e) => {
                 if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                   e.preventDefault();
                   void handleSubmit();
                 }
               }}
-              className="flex-1 min-w-0 resize-none"
+              className="flex-1 min-w-0 resize-none text-base md:text-sm min-h-10 md:min-h-14 max-h-32 overflow-y-auto"
             />
             <div className="flex items-center gap-2 shrink-0">
               <Tooltip delay={400}>

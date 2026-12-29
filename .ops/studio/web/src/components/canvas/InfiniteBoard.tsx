@@ -74,6 +74,25 @@ const MIN_ZOOM = 0.3;
 const MAX_ZOOM = 1.8;
 const MINIMIZED_WIDGET_HEIGHT = 48;
 
+let cachedSupportsCssZoom: boolean | null = null;
+
+/**
+ * Detects whether the browser implements standardized CSS `zoom` geometry
+ * (Chrome, Edge, Firefox 126+, Safari 26.4+ where getBoundingClientRect reflects zoom).
+ */
+function supportsStandardCssZoom(): boolean {
+  if (cachedSupportsCssZoom !== null) return cachedSupportsCssZoom;
+  if (typeof document === "undefined" || !document.body) return false;
+  const probe = document.createElement("div");
+  probe.style.cssText =
+    "position:fixed;left:-9999px;top:-9999px;width:10px;height:10px;zoom:2;visibility:hidden;pointer-events:none;";
+  document.body.appendChild(probe);
+  const rect = probe.getBoundingClientRect();
+  probe.remove();
+  cachedSupportsCssZoom = Math.abs(rect.width - 20) < 0.5;
+  return cachedSupportsCssZoom;
+}
+
 function clampZoom(value: number): number {
   return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.round(value * 1000) / 1000));
 }
@@ -126,7 +145,15 @@ export function InfiniteBoard({
 }: InfiniteBoardProps) {
   const { resolved: theme } = useTheme();
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const canUseCssZoom = useMemo(() => supportsStandardCssZoom(), []);
+  const resolveNativeZoom = useCallback(
+    (z: number) => (canUseCssZoom ? Math.max(1, z) : 1),
+    [canUseCssZoom],
+  );
   const [localViewport, setLocalViewport] = useState<BoardViewport>(viewport);
+  const [nativeZoom, setNativeZoom] = useState<number>(() =>
+    resolveNativeZoom(viewport.zoom),
+  );
   const [smoothPan, setSmoothPan] = useState(false);
   const [isPanning, setIsPanning] = useState(false);
   const [liveStroke, setLiveStroke] = useState<SketchStroke | null>(null);
@@ -198,9 +225,10 @@ export function InfiniteBoard({
       clearSmoothTimer();
       setSmoothPan(false);
       setLocalViewport(viewport);
+      setNativeZoom(resolveNativeZoom(viewport.zoom));
       setLassoMatch(null);
     }
-  }, [boardKey, viewport, clearSmoothTimer]);
+  }, [boardKey, viewport, clearSmoothTimer, resolveNativeZoom]);
 
   // Smooth <300ms pan-to-focus triggered strictly once per unique focusRequest.seq
   useEffect(() => {
@@ -235,9 +263,10 @@ export function InfiniteBoard({
     smoothTimerRef.current = window.setTimeout(() => {
       smoothTimerRef.current = null;
       setSmoothPan(false);
+      setNativeZoom(resolveNativeZoom(localViewportRef.current.zoom));
       onFocusHandledRef.current();
     }, 260);
-  }, [focusRequest, clearSmoothTimer]);
+  }, [focusRequest, clearSmoothTimer, resolveNativeZoom]);
 
   const toBoardPoint = useCallback(
     (clientX: number, clientY: number): [number, number] => {
@@ -284,8 +313,9 @@ export function InfiniteBoard({
     smoothTimerRef.current = window.setTimeout(() => {
       smoothTimerRef.current = null;
       setSmoothPan(false);
+      setNativeZoom(resolveNativeZoom(localViewportRef.current.zoom));
     }, 260);
-  }, [clearSmoothTimer]);
+  }, [clearSmoothTimer, resolveNativeZoom]);
 
   const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0 && event.button !== 1 && event.pointerType === "mouse") return;
@@ -418,6 +448,7 @@ export function InfiniteBoard({
 
     if (active.mode === "pan") {
       setIsPanning(false);
+      setNativeZoom(resolveNativeZoom(localViewportRef.current.zoom));
       onViewportCommitRef.current(localViewportRef.current);
       return;
     }
@@ -547,6 +578,7 @@ export function InfiniteBoard({
       }
       wheelCommitTimerRef.current = window.setTimeout(() => {
         wheelCommitTimerRef.current = null;
+        setNativeZoom(resolveNativeZoom(localViewportRef.current.zoom));
         onViewportCommitRef.current(localViewportRef.current);
       }, 180);
     };
@@ -555,7 +587,7 @@ export function InfiniteBoard({
     return () => {
       el.removeEventListener("wheel", onWheel);
     };
-  }, [clearSmoothTimer]);
+  }, [clearSmoothTimer, resolveNativeZoom]);
 
   const stepZoom = (delta: number) => {
     const el = containerRef.current;
@@ -578,6 +610,7 @@ export function InfiniteBoard({
     smoothTimerRef.current = window.setTimeout(() => {
       smoothTimerRef.current = null;
       setSmoothPan(false);
+      setNativeZoom(resolveNativeZoom(localViewportRef.current.zoom));
     }, 240);
   };
 
@@ -590,6 +623,7 @@ export function InfiniteBoard({
     smoothTimerRef.current = window.setTimeout(() => {
       smoothTimerRef.current = null;
       setSmoothPan(false);
+      setNativeZoom(resolveNativeZoom(localViewportRef.current.zoom));
     }, 240);
   };
 
@@ -628,6 +662,12 @@ export function InfiniteBoard({
         : "cursor-grab"
       : "cursor-crosshair";
 
+  const liveScale = localViewport.zoom / Math.max(nativeZoom, 0.25);
+  const hasLiveScale = Math.abs(liveScale - 1) >= 0.0005;
+  const viewportTransform = hasLiveScale
+    ? `translate(${localViewport.x}px, ${localViewport.y}px) scale(${liveScale})`
+    : `translate(${localViewport.x}px, ${localViewport.y}px)`;
+
   return (
     <div
       ref={containerRef}
@@ -639,13 +679,24 @@ export function InfiniteBoard({
       className={`relative flex-1 min-h-0 overflow-hidden studio-board-surface select-none touch-none ${cursorClass}`}
     >
       <div
+        data-board-viewport="true"
         className={`absolute left-0 top-0 origin-top-left ${
           smoothPan ? "studio-board-pan-smooth" : ""
         }`}
         style={{
-          transform: `translate3d(${localViewport.x}px, ${localViewport.y}px, 0) scale(${localViewport.zoom})`,
+          transform: viewportTransform,
         }}
       >
+        <div
+          data-board-world="true"
+          data-native-zoom={nativeZoom}
+          className="relative"
+          style={{
+            zoom: nativeZoom === 1 ? undefined : nativeZoom,
+            WebkitTextSizeAdjust: "100%",
+            textSizeAdjust: "100%",
+          }}
+        >
         {children({ zoom: localViewport.zoom, isBoardPanning: isPanning })}
 
         {/* Live freehand ink & lasso SVG overlay in board coordinates */}
@@ -682,12 +733,9 @@ export function InfiniteBoard({
             data-lasso-bar
             style={{
               position: "absolute",
-              left: 0,
-              top: 0,
+              left: Math.round(lassoMatch.centroid.x),
+              top: Math.round(lassoMatch.centroid.y - 48),
               zIndex: 9995,
-              transform: `translate3d(${Math.round(lassoMatch.centroid.x)}px, ${Math.round(
-                lassoMatch.centroid.y - 48,
-              )}px, 0)`,
             }}
           >
             <Toolbar isAttached aria-label="套索操作" className="px-2">
@@ -728,6 +776,7 @@ export function InfiniteBoard({
             </Toolbar>
           </div>
         ) : null}
+        </div>
       </div>
 
       {/* Draggable Floating Palette Component */}

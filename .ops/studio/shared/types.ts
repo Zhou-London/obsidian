@@ -20,11 +20,17 @@ export type OverrideState = 'waived' | 'pruned' | 'none';
 
 export type ThemePreference = 'system' | 'light' | 'dark';
 
+export type FontSizePreference = 'sm' | 'md' | 'lg' | 'xl';
+
+export type FontFamilyPreference = 'noto-sans' | 'system' | 'wenkai';
+
 export interface StudioSettings {
   autoObserveOnPenIdle: boolean;
   penIdleDelayMs: number;
   penOnly: boolean;
   theme: ThemePreference;
+  fontSize: FontSizePreference;
+  fontFamily: FontFamilyPreference;
 }
 
 export type WidgetMasteryStatus = 'unread' | 'understood' | 'confused';
