@@ -1,0 +1,20 @@
+{
+  "id": "vault-study",
+  "name": "Vault 学习",
+  "version": "0.1.0",
+  "description": "Obsidian Knowledge OS 学习路线图、艾宾浩斯遗忘池与伴学白板插件",
+  "navLabel": "Vault 学习",
+  "basePath": "/vault",
+  "server": "./dist/server/server/index.js",
+  "web": "./dist/web/web.js",
+  "css": "./dist/web/web.css",
+  "configFields": [
+    {
+      "key": "vaultRoot",
+      "label": "Obsidian Vault 目录路径",
+      "placeholder": "/home/Zhou/vault",
+      "type": "path",
+      "defaultFromSourceDir": true
+    }
+  ]
+}
