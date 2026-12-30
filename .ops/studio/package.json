@@ -1,0 +1,41 @@
+{
+  "name": "vault-studio",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Standalone Personal Knowledge OS learning workbench built on Open Board.",
+  "type": "module",
+  "packageManager": "pnpm@12.15.0",
+  "scripts": {
+    "typecheck:server": "tsc -p tsconfig.server.json --noEmit",
+    "typecheck:web": "tsc -p tsconfig.web.json --noEmit",
+    "typecheck": "pnpm typecheck:server && pnpm typecheck:web",
+    "build:server": "tsc -p tsconfig.server.json",
+    "build:web": "vite build",
+    "build": "pnpm build:server && pnpm build:web",
+    "dev": "vite",
+    "test": "tsc -p tsconfig.test.json && node --test dist-tests/tests/*.test.js",
+    "start": "node dist/server/cli.js"
+  },
+  "dependencies": {
+    "@dagrejs/dagre": "^1.1.8",
+    "@heroui/react": "^3.2.9",
+    "@heroui/styles": "^3.2.9",
+    "@xyflow/react": "^12.10.2",
+    "lucide-react": "^1.96.0",
+    "open-board": "github:Zhou-London/open-board",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.8",
+    "yaml": "^2.8.2"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^22.13.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "^5.1.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^5.9.3",
+    "vite": "^7.3.1"
+  }
+}

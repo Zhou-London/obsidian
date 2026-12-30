@@ -1,0 +1,5 @@
+allowBuilds:
+  "open-board@https://codeload.github.com/Zhou-London/open-board/tar.gz/0d6cca03f95c0dfd077fa9d966f8f55d81fb1c24": true
+  esbuild: true
+minimumReleaseAgeExclude:
+  - "@fontsource/noto-sans-sc@6.0.1"

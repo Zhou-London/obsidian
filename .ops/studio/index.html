@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#f7f7f7" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#1e1e21" media="(prefers-color-scheme: dark)" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <title>Vault Studio · 交互式学习工作台</title>
+    <script>
+      (function () {
+        try {
+          var pref = localStorage.getItem("open-board:theme") || "system";
+          var dark =
+            pref === "dark" ||
+            (pref === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+          var root = document.documentElement;
+          root.classList.toggle("dark", dark);
+          root.classList.toggle("light", !dark);
+          root.setAttribute("data-theme", dark ? "dark" : "light");
+
+          var fontSize = localStorage.getItem("open-board:fontSize") || "md";
+          if (fontSize === "sm" || fontSize === "md" || fontSize === "lg" || fontSize === "xl") {
+            root.setAttribute("data-font-size", fontSize);
+          } else {
+            root.setAttribute("data-font-size", "md");
+          }
+
+          var fontFamily = localStorage.getItem("open-board:fontFamily") || "noto-sans";
+          if (fontFamily === "noto-sans" || fontFamily === "system" || fontFamily === "wenkai") {
+            root.setAttribute("data-font-family", fontFamily);
+          } else {
+            root.setAttribute("data-font-family", "noto-sans");
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/web/main.tsx"></script>
+  </body>
+</html>
