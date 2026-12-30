@@ -4,9 +4,14 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import {
+  buildReviewObservePrompt,
+  buildVaultIntentPrompt,
+  buildVaultSystemContextPrompt,
+  createVaultPromptLoader,
   makeVaultBoardId,
   startVaultStudioServer,
   validateVaultRoot,
+  type NodePromptContext,
 } from '../src/server/index.js';
 
 async function mkTmpDir(prefix: string): Promise<string> {
@@ -190,5 +195,128 @@ test('Standalone Vault Studio boots on open-board, serves Vault APIs, preserves 
   } finally {
     await fs.rm(tmpVault, { recursive: true, force: true });
     await fs.rm(dataDir, { recursive: true, force: true });
+  }
+});
+
+test('Vault Studio external Markdown prompt templates render all intents and hot-reload custom overrides', async () => {
+  const overrideDir = await mkTmpDir('vs-prompts-override-');
+  try {
+    const loader = createVaultPromptLoader({ promptsDir: overrideDir });
+    const ctx: NodePromptContext = {
+      slug: 'trading-101',
+      topicTitle: '从零入门交易',
+      node: {
+        id: 'n03-order-types',
+        code: 'N03',
+        title: '订单类型与执行滑点',
+        stage: 'S1',
+        summary: '市价单、限价单、止损单与滑点机制',
+        level: 1,
+        effectiveLevel: 1,
+        derivedState: 'familiar',
+        statusOverride: null,
+        overrideReason: null,
+        waivedLevel: null,
+        reviewDue: false,
+        retention: null,
+        stabilityDays: null,
+        lastReviewedAt: null,
+        nextReviewAt: null,
+        reviewCount: 0,
+        estHours: 2,
+        remainingHoursToTarget: 1,
+        downstreamCount: 2,
+        onCriticalPath: true,
+        unmetPrereqs: [],
+        softParents: [],
+        exitCriteria: {
+          '1': '说清市价单与限价单区别',
+          '2': '计算吃穿多档盘口的成交滑点',
+          '3': '分析跳空行情中止损单失效的边界条件',
+        },
+        noteRelPath: null,
+        hasStudioBoard: false,
+        hasSession: false,
+      },
+      parents: [],
+      children: [],
+      board: {
+        version: 1,
+        boardId: 'vault:trading-101/n03-order-types',
+        revision: 1,
+        updatedAt: new Date().toISOString(),
+        viewport: { x: 0, y: 0, zoom: 1 },
+        widgets: [
+          {
+            id: 'w-card-1',
+            type: 'card',
+            title: '核心订单类型',
+            layout: { x: 448, y: 24, w: 480, h: 320, z: 2 },
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+            createdBy: 'ai',
+            data: { variant: 'concept', markdown: '市价单立刻成交' },
+          },
+        ],
+      },
+      noteMarkdown: null,
+    };
+
+    // 1. Default templates render cleanly across all intents
+    const sys = buildVaultSystemContextPrompt(ctx, loader);
+    assert.match(sys, /N03/);
+    assert.match(sys, /vault_push_quiz/);
+
+    const enter = buildVaultIntentPrompt(ctx, { intent: 'enter_node' }, loader);
+    assert.match(enter, /首次进入节点开讲/);
+    assert.match(enter, /白板优先/);
+
+    const testPrompt = buildVaultIntentPrompt(ctx, { intent: 'start_test', targetLevel: 2 }, loader);
+    assert.match(testPrompt, /基础知识/);
+    assert.match(testPrompt, /计算吃穿多档盘口的成交滑点/);
+
+    const clarify1 = buildVaultIntentPrompt(
+      ctx,
+      { intent: 'clarify_widget', widgetId: 'w-card-1', clarifyAttempt: 1 },
+      loader,
+    );
+    assert.match(clarify1, /第 1 次通俗重讲/);
+    assert.match(clarify1, /replacesWidgetId: "w-card-1"/);
+
+    const clarify2 = buildVaultIntentPrompt(
+      ctx,
+      { intent: 'clarify_widget', widgetId: 'w-card-1', clarifyAttempt: 2 },
+      loader,
+    );
+    assert.match(clarify2, /原子化拆解/);
+
+    const pen = buildVaultIntentPrompt(
+      ctx,
+      { intent: 'pen_idle_observe', sketchWidgetId: 'ink-9' },
+      loader,
+    );
+    assert.match(pen, /\[SILENT_OK\]/);
+    assert.match(pen, /ink-9/);
+
+    const reviewObs = buildReviewObservePrompt(
+      { target: 'trading-101/n03-order-types', title: '订单类型与执行滑点', prompts: ['市价单何时产生滑点？'] },
+      '参考要点',
+      loader,
+    );
+    assert.match(reviewObs, /遗忘池主动回忆复习/);
+    assert.match(reviewObs, /市价单何时产生滑点/);
+
+    // 2. Live override file hot-reloads immediately without restart
+    const customEnter = path.join(overrideDir, 'enter-node.md');
+    await fs.writeFile(customEnter, 'CUSTOM_COACH_V1\n{{nodeHeader}}\n');
+    assert.match(buildVaultIntentPrompt(ctx, { intent: 'enter_node' }, loader), /^CUSTOM_COACH_V1/);
+
+    await fs.writeFile(customEnter, 'CUSTOM_COACH_V2_EDITED\n{{nodeHeader}}\n');
+    assert.match(buildVaultIntentPrompt(ctx, { intent: 'enter_node' }, loader), /^CUSTOM_COACH_V2_EDITED/);
+
+    await fs.rm(customEnter);
+    assert.match(buildVaultIntentPrompt(ctx, { intent: 'enter_node' }, loader), /首次进入节点开讲/);
+  } finally {
+    await fs.rm(overrideDir, { recursive: true, force: true });
   }
 });

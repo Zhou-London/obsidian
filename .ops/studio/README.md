@@ -25,5 +25,15 @@ pnpm start
 | `--vault-root` | `VAULT_ROOT` | 自动探测上级 Vault 根目录 | Obsidian Vault 根目录 |
 | `--host` | `VAULT_STUDIO_HOST` | `127.0.0.1` | 监听地址 |
 | `--port` | `VAULT_STUDIO_PORT` | `4460` | 监听端口 |
-| `--data-dir` | `VAULT_STUDIO_DATA_DIR` | `~/.vault-studio` | 运行时配置与会话索引目录（不污染 Vault Git 工作区） |
+| `--data-dir` | `VAULT_STUDIO_DATA_DIR` | `~/.vault-studio` | 运行时配置与会话索引目录（支持 `prompts/vault/*.md` 热覆写，不污染 Vault Git 工作区） |
+| `--prompts-dir` | `VAULT_STUDIO_PROMPTS_DIR` | `.ops/studio/prompts/` | 外置 Markdown 教学提示词目录（修改 `.md` 后下一轮对话热生效，无需重编译） |
 | `--web-dist` | `VAULT_STUDIO_WEB_DIST` | `dist/web` | 前端静态构建目录 |
+
+## 外置提示词模板
+
+所有教学、拆解、测试、停笔观察与遗忘池点评提示词均独立存放在 `.ops/studio/prompts/*.md` 中，修改后下一轮对话自动热加载生效：
+
+- `system.md` / `teaching-rules.md`：教练身份、防放水铁律、白板优先规范
+- `enter-node.md` / `start-test.md` / `challenge-advanced.md` / `generate-widget.md`
+- `clarify-widget-first.md` / `clarify-widget-split.md`：点击「没懂」后的第 1 次通俗重讲与第 2+ 次原子拆解
+- `pen-observe.md` / `review-item.md` / `chat.md` / `review-observe.md`

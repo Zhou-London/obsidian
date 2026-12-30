@@ -1,0 +1,7 @@
+{{nodeHeader}}
+
+{{teachingRules}}
+
+{{quizSubmissionBlock}}
+
+{{userMessageBlock}}

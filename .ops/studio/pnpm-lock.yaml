@@ -183,7 +183,7 @@ importers:
         version: 1.96.0(@types/react@19.3.4)(react@19.3.1)
       open-board:
         specifier: github:Zhou-London/open-board
-        version: https://codeload.github.com/Zhou-London/open-board/tar.gz/0d6cca03f95c0dfd077fa9d966f8f55d81fb1c24(@heroui/react@3.2.9(@internationalized/date@3.12.4)(react-aria-components@1.23.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-aria@3.54.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(tailwindcss@4.3.5))(@heroui/styles@3.2.9(tailwindcss@4.3.5))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react-router-dom@7.18.8(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(tailwindcss@4.3.5)
+        version: https://codeload.github.com/Zhou-London/open-board/tar.gz/982d741a243189f0995df30e01c0c118186d3581(@heroui/react@3.2.9(@internationalized/date@3.12.4)(react-aria-components@1.23.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-aria@3.54.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(tailwindcss@4.3.5))(@heroui/styles@3.2.9(tailwindcss@4.3.5))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react-router-dom@7.18.8(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(tailwindcss@4.3.5)
       react:
         specifier: ^19.3.1
         version: 19.3.1
@@ -1371,8 +1371,8 @@ packages:
     resolution: {integrity: sha512-cStaBkGexA4a3nKGgUOEwSMTmRkRtj6KQGFAPpa/erYWTA72Hkc63mAP1pAC+TA96cdXdGbX5mKDojzdqRR1Kg==}
     engines: {node: '>=18'}
 
-  open-board@https://codeload.github.com/Zhou-London/open-board/tar.gz/0d6cca03f95c0dfd077fa9d966f8f55d81fb1c24:
-    resolution: {gitHosted: true, integrity: sha512-JSptUhRm86uASnmx6amr8lAU2eEE50p1SP42QT3Bt15duHoxDqns2fJalwr5ZT3sxJT6gZEGQekfEXiAA9Ujng==, tarball: https://codeload.github.com/Zhou-London/open-board/tar.gz/0d6cca03f95c0dfd077fa9d966f8f55d81fb1c24}
+  open-board@https://codeload.github.com/Zhou-London/open-board/tar.gz/982d741a243189f0995df30e01c0c118186d3581:
+    resolution: {gitHosted: true, integrity: sha512-9OKNX0q/Ml/B1bcujPBv/GCcSMEnHkBiHOc6LeG02ej8UgwOjE2wt0C0pgZmvstn56zq6nQGf9qBIXdZxKxROg==, tarball: https://codeload.github.com/Zhou-London/open-board/tar.gz/982d741a243189f0995df30e01c0c118186d3581}
     version: 0.2.0
     hasBin: true
     peerDependencies:
@@ -2955,7 +2955,7 @@ snapshots:
 
   node-releases@2.0.71: {}
 
-  open-board@https://codeload.github.com/Zhou-London/open-board/tar.gz/0d6cca03f95c0dfd077fa9d966f8f55d81fb1c24(@heroui/react@3.2.9(@internationalized/date@3.12.4)(react-aria-components@1.23.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-aria@3.54.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(tailwindcss@4.3.5))(@heroui/styles@3.2.9(tailwindcss@4.3.5))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react-router-dom@7.18.8(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(tailwindcss@4.3.5):
+  open-board@https://codeload.github.com/Zhou-London/open-board/tar.gz/982d741a243189f0995df30e01c0c118186d3581(@heroui/react@3.2.9(@internationalized/date@3.12.4)(react-aria-components@1.23.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-aria@3.54.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(tailwindcss@4.3.5))(@heroui/styles@3.2.9(tailwindcss@4.3.5))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react-router-dom@7.18.8(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(tailwindcss@4.3.5):
     dependencies:
       '@fontsource/noto-sans-sc': 6.0.1
       '@heroui/react': 3.2.9(@internationalized/date@3.12.4)(react-aria-components@1.23.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-aria@3.54.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(tailwindcss@4.3.5)

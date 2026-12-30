@@ -14,6 +14,7 @@ export interface StartVaultStudioServerOptions {
   host?: string;
   port?: number;
   webDistDir?: string;
+  promptsDir?: string;
 }
 
 export function resolveDefaultVaultRoot(): string {
@@ -65,7 +66,7 @@ export async function startVaultStudioServer(
     host,
     port,
     webDistDir,
-    extensions: [createVaultStudyExtension(vaultRoot)],
+    extensions: [createVaultStudyExtension(vaultRoot, { promptsDir: options.promptsDir })],
   });
 
   return {
@@ -96,6 +97,7 @@ export {
   buildReviewObservePrompt,
   buildVaultIntentPrompt,
   buildVaultSystemContextPrompt,
+  createVaultPromptLoader,
   masteryLevelLabel,
   type NodePromptContext,
 } from './prompts.js';

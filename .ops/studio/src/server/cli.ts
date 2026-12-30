@@ -7,6 +7,7 @@ function parseArgs(argv: string[]): {
   port?: number;
   dataDir?: string;
   webDistDir?: string;
+  promptsDir?: string;
 } {
   const out: {
     vaultRoot?: string;
@@ -14,6 +15,7 @@ function parseArgs(argv: string[]): {
     port?: number;
     dataDir?: string;
     webDistDir?: string;
+    promptsDir?: string;
   } = {};
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -27,6 +29,8 @@ function parseArgs(argv: string[]): {
       out.dataDir = argv[++i];
     } else if (arg === '--web-dist' && argv[i + 1]) {
       out.webDistDir = argv[++i];
+    } else if (arg === '--prompts-dir' && argv[i + 1]) {
+      out.promptsDir = argv[++i];
     }
   }
   return out;

@@ -40,6 +40,7 @@ import {
   buildReviewObservePrompt,
   buildVaultIntentPrompt,
   buildVaultSystemContextPrompt,
+  createVaultPromptLoader,
 } from './prompts.js';
 import { assertPathInside, validateVaultRoot, VaultService } from './vault.js';
 
@@ -378,7 +379,10 @@ function mcpError(message: string): McpToolCallResult {
   };
 }
 
-export function createVaultStudyExtension(vaultRootInput: string): OpenBoardExtension {
+export function createVaultStudyExtension(
+  vaultRootInput: string,
+  options?: { promptsDir?: string },
+): OpenBoardExtension {
   let cachedAllowedWriteDirs: string[] = [];
   let lastActiveVaultBoardId: string | null = null;
 
@@ -393,6 +397,10 @@ export function createVaultStudyExtension(vaultRootInput: string): OpenBoardExte
 
       const vaultRoot = validation.resolvedPath;
       const vault = new VaultService(vaultRoot);
+      const vaultPromptLoader = createVaultPromptLoader({
+        dataDir: api.dataDir,
+        promptsDir: options?.promptsDir,
+      });
       lastActiveVaultBoardId = null;
 
       const refreshAllowedWriteDirs = async (): Promise<void> => {
@@ -642,15 +650,18 @@ export function createVaultStudyExtension(vaultRootInput: string): OpenBoardExte
         lastActiveVaultBoardId = board.boardId;
         try {
           const nodeCtx = await vault.getNodeContext(parsed.slug, parsed.nodeId);
-          return buildVaultSystemContextPrompt({
-            slug: parsed.slug,
-            topicTitle: nodeCtx.graph.title,
-            node: nodeCtx.node,
-            parents: nodeCtx.parents,
-            children: nodeCtx.children,
-            board,
-            noteMarkdown: nodeCtx.noteMarkdown,
-          });
+          return buildVaultSystemContextPrompt(
+            {
+              slug: parsed.slug,
+              topicTitle: nodeCtx.graph.title,
+              node: nodeCtx.node,
+              parents: nodeCtx.parents,
+              children: nodeCtx.children,
+              board,
+              noteMarkdown: nodeCtx.noteMarkdown,
+            },
+            vaultPromptLoader,
+          );
         } catch {
           return null;
         }
@@ -923,7 +934,7 @@ export function createVaultStudyExtension(vaultRootInput: string): OpenBoardExte
             throw new PluginHttpError(400, 'target and title are required');
           }
           const excerpt = await vault.readNoteExcerptForTarget(body.target.trim());
-          const promptText = buildReviewObservePrompt(body, excerpt);
+          const promptText = buildReviewObservePrompt(body, excerpt, vaultPromptLoader);
 
           let imageBase64: string | undefined;
           let imageMimeType: string | undefined;
@@ -1122,6 +1133,7 @@ export function createVaultStudyExtension(vaultRootInput: string): OpenBoardExte
                 noteMarkdown: nodeCtx.noteMarkdown,
               },
               effectiveReq,
+              vaultPromptLoader,
             );
 
             const isSilent = intent === 'pen_idle_observe';
@@ -1404,6 +1416,7 @@ export {
   buildReviewObservePrompt,
   buildVaultIntentPrompt,
   buildVaultSystemContextPrompt,
+  createVaultPromptLoader,
   masteryLevelLabel,
   type NodePromptContext,
 } from './prompts.js';
