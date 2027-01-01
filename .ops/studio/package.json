@@ -22,7 +22,7 @@
     "@heroui/styles": "^3.2.9",
     "@xyflow/react": "^12.10.2",
     "lucide-react": "^1.96.0",
-    "open-board": "github:Zhou-London/open-board",
+    "open-board": "github:Zhou-London/open-board#982d741a243189f0995df30e01c0c118186d3581",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.8",

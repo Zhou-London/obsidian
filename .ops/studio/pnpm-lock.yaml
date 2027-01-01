@@ -182,7 +182,7 @@ importers:
         specifier: ^1.96.0
         version: 1.96.0(@types/react@19.3.4)(react@19.3.1)
       open-board:
-        specifier: github:Zhou-London/open-board
+        specifier: github:Zhou-London/open-board#982d741a243189f0995df30e01c0c118186d3581
         version: https://codeload.github.com/Zhou-London/open-board/tar.gz/982d741a243189f0995df30e01c0c118186d3581(@heroui/react@3.2.9(@internationalized/date@3.12.4)(react-aria-components@1.23.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-aria@3.54.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(tailwindcss@4.3.5))(@heroui/styles@3.2.9(tailwindcss@4.3.5))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react-router-dom@7.18.8(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(tailwindcss@4.3.5)
       react:
         specifier: ^19.3.1
