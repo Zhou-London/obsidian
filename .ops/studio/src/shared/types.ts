@@ -1,49 +1,28 @@
-/**
- * Shared TypeScript contracts for the `vault-studio` plugin (Server + Web).
- * Zero runtime exports so both Node ESM and Vite/React can `import type` cleanly.
- */
-
 import type {
   AiChatWidget,
   BoardIntentRequest,
   BoardIntentResponse,
   BoardState,
-  BoardViewport,
   CardWidget,
   CardWidgetData,
-  ChatAttachment,
-  ChatMessage,
   InkGroupWidget,
   InteractiveWebWidget,
   PluginWidget,
   SketchWidget,
   Widget,
-  WidgetBase,
-  WidgetLayout,
 } from 'open-board/core';
 
 export type {
   AiChatWidget,
-  BoardIntentRequest,
   BoardIntentResponse,
   BoardState,
-  BoardViewport,
   CardWidget,
   CardWidgetData,
-  ChatAttachment,
-  ChatMessage,
   InkGroupWidget,
   InteractiveWebWidget,
-  PluginWidget,
   SketchWidget,
   Widget,
-  WidgetBase,
-  WidgetLayout,
 };
-
-// ---------------------------------------------------------------------------
-// Vault Mastery & SRS Domain Primitives
-// ---------------------------------------------------------------------------
 
 export type MasteryLevel = 0 | 1 | 2 | 3;
 
@@ -58,8 +37,6 @@ export type NodeDerivedState =
 
 export type ReviewQuality = 'solid' | 'shaky' | 'forgotten';
 
-export type OverrideState = 'waived' | 'pruned' | 'none';
-
 export type WidgetMasteryStatus = 'unread' | 'understood' | 'confused';
 
 export type VaultIntentType =
@@ -72,15 +49,9 @@ export type VaultIntentType =
   | 'review_item'
   | 'clarify_widget';
 
-// ---------------------------------------------------------------------------
-// Vault-Specific Board Widgets (Quiz & Note)
-// ---------------------------------------------------------------------------
-
-export type QuizQuestionType = 'choice' | 'short-answer' | 'derivation';
-
 export interface QuizQuestion {
   id: string;
-  type: QuizQuestionType;
+  type: 'choice' | 'short-answer' | 'derivation';
   prompt: string;
   options?: string[];
   hint?: string;
@@ -101,7 +72,7 @@ export interface QuizWidget extends PluginWidget<'quiz', QuizWidgetData> {
   data: QuizWidgetData;
 }
 
-export type NoteWidgetData = {
+type NoteWidgetData = {
   noteRelPath?: string;
   markdown: string;
   updatedAt?: string;
@@ -111,10 +82,6 @@ export interface NoteWidget extends PluginWidget<'note', NoteWidgetData> {
   type: 'note';
   data: NoteWidgetData;
 }
-
-// ---------------------------------------------------------------------------
-// Archive Proposal & Commit Contracts
-// ---------------------------------------------------------------------------
 
 export interface ArchiveProposal {
   id: string;
@@ -128,18 +95,19 @@ export interface ArchiveProposal {
   createdAt: string;
 }
 
-export interface ArchiveSketchInput {
-  widgetId: string;
-  title?: string;
-  pngBase64: string;
-}
+export type ArchiveWriteMode = 'replace' | 'append';
 
 export interface ArchiveConfirmRequest {
   proposalId?: string;
   level: 1 | 2 | 3;
   noteMarkdown: string;
   summary?: string;
-  sketches?: ArchiveSketchInput[];
+  sketches?: Array<{
+    widgetId: string;
+    title?: string;
+    pngBase64: string;
+  }>;
+  writeMode?: ArchiveWriteMode;
 }
 
 export interface ArchiveConfirmResponse {
@@ -152,22 +120,9 @@ export interface ArchiveConfirmResponse {
 }
 
 export interface OverrideRequest {
-  state: OverrideState;
+  state: 'waived' | 'pruned' | 'none';
   waivedLevel?: 1 | 2 | 3;
   reason?: string;
-}
-
-// ---------------------------------------------------------------------------
-// Home, Roadmaps & Global Review Pool (SRS)
-// ---------------------------------------------------------------------------
-
-export interface RecommendedNodePreview {
-  id: string;
-  code: string;
-  title: string;
-  estHours: number;
-  onCriticalPath: boolean;
-  downstreamCount: number;
 }
 
 export interface RoadmapCardSummary {
@@ -181,7 +136,14 @@ export interface RoadmapCardSummary {
   readyCount: number;
   reviewDue: number;
   remainingHours: number;
-  recommendedNext: RecommendedNodePreview[];
+  recommendedNext: Array<{
+    id: string;
+    code: string;
+    title: string;
+    estHours: number;
+    onCriticalPath: boolean;
+    downstreamCount: number;
+  }>;
 }
 
 export interface ReviewPoolItem {
@@ -229,14 +191,6 @@ export interface RoadmapStage {
   estHoursTotal: number;
 }
 
-export interface UnmetPrereq {
-  id: string;
-  code: string;
-  title?: string;
-  need: MasteryLevel;
-  have: MasteryLevel;
-}
-
 export interface RoadmapNode {
   id: string;
   code: string;
@@ -259,7 +213,13 @@ export interface RoadmapNode {
   remainingHoursToTarget: number;
   downstreamCount: number;
   onCriticalPath: boolean;
-  unmetPrereqs: UnmetPrereq[];
+  unmetPrereqs: Array<{
+    id: string;
+    code: string;
+    title?: string;
+    need: MasteryLevel;
+    have: MasteryLevel;
+  }>;
   softParents: string[];
   exitCriteria: Record<string, string>;
   noteRelPath: string | null;
@@ -300,10 +260,6 @@ export interface RoadmapGraph {
   criticalPathIds: string[];
   recommendedNextIds: string[];
 }
-
-// ---------------------------------------------------------------------------
-// Workspace, Intent & Review Pool API Payloads
-// ---------------------------------------------------------------------------
 
 export interface NodeNeighborSummary {
   id: string;
@@ -376,16 +332,13 @@ export interface ReviewPoolObserveRequest {
   text?: string;
   imageBase64?: string;
   imageMimeType?: string;
+  agentId?: string;
 }
 
 export interface ReviewPoolObserveResponse {
   ok: boolean;
   feedback: string;
 }
-
-// ---------------------------------------------------------------------------
-// Plugin WebSocket Event Payloads (inside WsEvent `plugin_event`)
-// ---------------------------------------------------------------------------
 
 export interface VaultArchiveProposalEventPayload {
   proposal: ArchiveProposal;

@@ -1,21 +1,4 @@
-import type {
-  MasteryLevel,
-  NodeDerivedState,
-  ReviewQuality,
-} from "../shared/types";
-
-export function getLevelLabel(level: MasteryLevel | 1 | 2 | 3): string {
-  switch (level) {
-    case 1:
-      return "了解";
-    case 2:
-      return "基础知识";
-    case 3:
-      return "进阶";
-    default:
-      return "未开始";
-  }
-}
+import type { NodeDerivedState, ReviewQuality } from "../shared/types";
 
 export function getNodeStateLabel(state: NodeDerivedState): string {
   switch (state) {

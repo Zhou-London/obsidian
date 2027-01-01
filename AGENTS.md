@@ -1,6 +1,9 @@
 # Personal Knowledge OS — Obsidian + Agent 内置服务协议
 
-本仓库是一个 **Agent-Native 个人知识库（Obsidian Vault）**：对外是纯 Markdown / PNG / Canvas 笔记库，对内在隐藏目录 `.ops/` 中内置了 **全局遗忘曲线（SRS）** 与 **系统学习路线图（Learn）** 等可扩展服务，供所有兼容 Agent 共同遵循。
+本仓库是一个 **Agent-Native 个人知识库（Obsidian Vault）**：对外是纯 Markdown / PNG / Canvas 笔记库，对内在隐藏目录 `.ops/` 中内置了 **全局遗忘曲线（SRS）** 与 **系统学习路线图（Learn）** 等可扩展服务，支持两种互补使用方式共用同一套纯文件与状态层：
+
+1. **纯文件 + Agent（聊天窗口交互）**：任意兼容 Agent 读取本协议（`AGENTS.md` / `CLAUDE.md`）与 `.ops/config.yaml`，通过 `python3 .ops/bin/vaultctl.py ...` 在聊天窗口推进复习、带学、验收与路线图维护。
+2. **本地按需 WebUI（基于 ACP）**：在 `.ops/studio/` 下按需运行独立工作台（基于 `open-board` + ACP，支持切换本机 ACP 助手并提供交互路线图、遗忘池草稿纸与伴学白板），所有写回同样严格通过 `vaultctl.py` 执行，与纯文件模式无缝互通。
 
 ---
 
@@ -22,6 +25,7 @@
 ```text
 <Vault 根目录>/
 ├── AGENTS.md                  # 本协议（全库 Agent 统一入口）
+├── CLAUDE.md                  # Claude Code 入口（指向 AGENTS.md）
 ├── README.md                  # [可选] 个人目录约定与使用说明
 ├── 00-Dashboard.md            # [自动生成] 全库首页：今日全局待复习 + 学习路线图 + 独立 SRS 卡片 + Inbox
 ├── <用户自定义笔记目录>/        # 完全自由组织（按领域 / PARA / 课程 / 项目等，随时可增删改名）
@@ -135,6 +139,7 @@ python3 .ops/bin/vaultctl.py learn register <slug> "<相对vault的目录路径>
 python3 .ops/bin/vaultctl.py learn note <slug> <node-id> [--create]
 python3 .ops/bin/vaultctl.py learn validate <slug>
 python3 .ops/bin/vaultctl.py learn next <slug>
+python3 .ops/bin/vaultctl.py learn state <slug> [--date YYYY-MM-DD]
 python3 .ops/bin/vaultctl.py learn assess <slug> <node-id> --level 2 --evidence "notes/Nxx-标题.md"
 python3 .ops/bin/vaultctl.py learn review <slug> <node-id> --quality solid --note "..."
 python3 .ops/bin/vaultctl.py learn override <slug> <node-id> --state waived --waived-level 2 --reason "..."

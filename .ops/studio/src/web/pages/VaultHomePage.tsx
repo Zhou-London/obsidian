@@ -13,6 +13,7 @@ import { ArrowRight, RefreshCw } from "lucide-react";
 import type { HomeSummaryResponse } from "../../shared/types";
 import { AppShell } from "open-board/web";
 import { vaultApi } from "../api";
+import { AgentSelector } from "../components/AgentSelector";
 import { formatShortDate } from "../labels";
 
 export function VaultHomePage() {
@@ -39,7 +40,7 @@ export function VaultHomePage() {
   }, [loadHome]);
 
   return (
-    <AppShell title="Vault Studio">
+    <AppShell title="Vault Studio" headerActions={<AgentSelector />}>
       {loading ? (
         <div className="flex flex-col gap-6" aria-busy="true" aria-label="正在加载学习进度">
           <Skeleton className="h-32 w-full rounded-3xl" />
@@ -64,7 +65,6 @@ export function VaultHomePage() {
         </Alert>
       ) : data ? (
         <div className="flex flex-col gap-6 md:gap-8">
-          {/* Review Pool card */}
           <section aria-label="遗忘池">
             <Card
               variant="default"
@@ -119,7 +119,6 @@ export function VaultHomePage() {
             </Card>
           </section>
 
-          {/* Active learning roadmaps */}
           <section aria-label="学习主题" className="flex flex-col gap-4">
             {data.roadmaps.length === 0 ? (
               <Card variant="default" className="p-8">

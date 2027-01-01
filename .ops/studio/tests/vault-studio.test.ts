@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import {
+  VaultService,
   buildReviewObservePrompt,
   buildVaultIntentPrompt,
   buildVaultSystemContextPrompt,
@@ -316,7 +317,161 @@ test('Vault Studio external Markdown prompt templates render all intents and hot
 
     await fs.rm(customEnter);
     assert.match(buildVaultIntentPrompt(ctx, { intent: 'enter_node' }, loader), /首次进入节点开讲/);
+
+    // 3. Existing Obsidian note body is surfaced to the AI to prevent overwriting annotations
+    const ctxWithNote: NodePromptContext = {
+      ...ctx,
+      noteMarkdown: '# N03 笔记\n\n我的个人批注：周末跳空时市价止损会滑点。',
+    };
+    const chatWithNote = buildVaultIntentPrompt(
+      ctxWithNote,
+      { intent: 'chat', text: '我做完进阶题了' },
+      loader,
+    );
+    assert.match(chatWithNote, /当前已有 Obsidian 笔记正文/);
+    assert.match(chatWithNote, /我的个人批注：周末跳空时市价止损会滑点/);
   } finally {
     await fs.rm(overrideDir, { recursive: true, force: true });
+  }
+});
+
+test('getRoadmapGraph recomputes live reviewDue across stale state.json and missing state.json via vaultctl learn state', async () => {
+  const realVaultRoot = path.resolve(process.cwd(), '../..');
+  const tmpVault = await mkTmpDir('vs-stale-state-');
+  const dataDir = await mkTmpDir('vs-stale-data-');
+
+  try {
+    await fs.mkdir(path.join(tmpVault, '.obsidian'), { recursive: true });
+    await fs.mkdir(path.join(tmpVault, '.ops'), { recursive: true });
+    await fs.cp(path.join(realVaultRoot, '.ops', 'bin'), path.join(tmpVault, '.ops', 'bin'), {
+      recursive: true,
+    });
+    await fs.cp(path.join(realVaultRoot, '.ops', 'config.yaml'), path.join(tmpVault, '.ops', 'config.yaml'));
+    await fs.cp(path.join(realVaultRoot, '.ops', 'srs'), path.join(tmpVault, '.ops', 'srs'), {
+      recursive: true,
+    });
+    await fs.cp(path.join(realVaultRoot, '30-Investing'), path.join(tmpVault, '30-Investing'), {
+      recursive: true,
+    });
+
+    // Force an intentionally stale state.json (as_of: 2026-12-28, review_due_total: 0)
+    const statePath = path.join(tmpVault, '30-Investing', '从零入门交易', '.roadmap', 'state.json');
+    const stateObj = JSON.parse(await fs.readFile(statePath, 'utf-8')) as {
+      metrics: { as_of: string; review_due_total: number };
+      stages: Array<{ review_due: number }>;
+      nodes: Record<string, { review_due: boolean; retention: number | null }>;
+    };
+    stateObj.metrics.as_of = '2026-12-28';
+    stateObj.metrics.review_due_total = 0;
+    for (const st of stateObj.stages) st.review_due = 0;
+    for (const node of Object.values(stateObj.nodes)) {
+      node.review_due = false;
+      node.retention = 0.946;
+    }
+    await fs.writeFile(statePath, JSON.stringify(stateObj, null, 2));
+
+    const handle = await startVaultStudioServer({
+      vaultRoot: tmpVault,
+      dataDir,
+      host: '127.0.0.1',
+      port: 0,
+    });
+    const base = `http://127.0.0.1:${handle.port}`;
+
+    try {
+      // 1. Stale state.json still computes live 2027-01-01 reviewDue & retention
+      const staleRes = await fetchJson<{
+        asOf: string;
+        metrics: { reviewDueTotal: number };
+        stages: Array<{ id: string; reviewDue: number }>;
+        nodes: Array<{ id: string; reviewDue: boolean; retention: number | null }>;
+      }>(`${base}/api/vault/roadmaps/trading-fundamentals?date=2027-01-01`);
+      assert.equal(staleRes.status, 200);
+      assert.equal(staleRes.body.asOf, '2027-01-01');
+      assert.equal(staleRes.body.metrics.reviewDueTotal, 3);
+      const n01 = staleRes.body.nodes.find((n) => n.id === 'what-is-trading');
+      assert.equal(n01?.reviewDue, true);
+      assert.equal(n01?.retention, 0.7575);
+
+      // 2. Missing state.json falls back seamlessly to read-only `vaultctl learn state`
+      await fs.rm(statePath);
+      const fallbackRes = await fetchJson<{
+        asOf: string;
+        metrics: { reviewDueTotal: number; targetMetNodes: number };
+        nodes: Array<{ id: string; reviewDue: boolean }>;
+      }>(`${base}/api/vault/roadmaps/trading-fundamentals?date=2027-01-01`);
+      assert.equal(fallbackRes.status, 200);
+      assert.equal(fallbackRes.body.asOf, '2027-01-01');
+      assert.equal(fallbackRes.body.metrics.reviewDueTotal, 3);
+      assert.equal(fallbackRes.body.metrics.targetMetNodes, 3);
+      assert.equal(
+        fallbackRes.body.nodes.find((n) => n.id === 'order-book-mechanics')?.reviewDue,
+        true,
+      );
+    } finally {
+      await handle.close();
+    }
+  } finally {
+    await fs.rm(tmpVault, { recursive: true, force: true });
+    await fs.rm(dataDir, { recursive: true, force: true });
+  }
+});
+
+test('writeNodeNoteNonDestructive preserves existing Obsidian annotations in append mode and tracks agentId in sessions.json', async () => {
+  const realVaultRoot = path.resolve(process.cwd(), '../..');
+  const tmpVault = await mkTmpDir('vs-archive-append-');
+
+  try {
+    await fs.mkdir(path.join(tmpVault, '.obsidian'), { recursive: true });
+    await fs.mkdir(path.join(tmpVault, '.ops'), { recursive: true });
+    await fs.cp(path.join(realVaultRoot, '.ops', 'bin'), path.join(tmpVault, '.ops', 'bin'), {
+      recursive: true,
+    });
+    await fs.cp(path.join(realVaultRoot, '.ops', 'config.yaml'), path.join(tmpVault, '.ops', 'config.yaml'));
+    await fs.cp(path.join(realVaultRoot, '.ops', 'srs'), path.join(tmpVault, '.ops', 'srs'), {
+      recursive: true,
+    });
+    await fs.cp(path.join(realVaultRoot, '30-Investing'), path.join(tmpVault, '30-Investing'), {
+      recursive: true,
+    });
+
+    const vault = new VaultService(tmpVault);
+    const topicDir = await vault.getTopicDir('trading-fundamentals');
+    const notePath = path.join(topicDir, 'notes', 'N01-交易本质与博弈结构.md');
+
+    // Add a personal Obsidian annotation into the existing N01 note
+    const original = await fs.readFile(notePath, 'utf-8');
+    const marker = '用户手写批注：不要把高风险错当成风险溢价！';
+    const annotated = original.replace('<!-- learnings:nav:start -->', `${marker}\n\n<!-- learnings:nav:start -->`);
+    await fs.writeFile(notePath, annotated, 'utf-8');
+
+    // Append mode preserves frontmatter, existing body + user annotation, and nav block
+    await vault.writeNodeNoteNonDestructive(
+      'trading-fundamentals',
+      'what-is-trading',
+      '## L3 进阶补充\n\n有效市场假说失效边界分析。',
+      [],
+      'append',
+    );
+    const afterAppend = await fs.readFile(notePath, 'utf-8');
+    assert.ok(afterAppend.startsWith('---\n'), 'Frontmatter preserved');
+    assert.ok(afterAppend.includes(marker), 'Existing user annotation preserved');
+    assert.ok(afterAppend.includes('## L3 进阶补充'), 'New section appended');
+    assert.ok(afterAppend.includes('<!-- learnings:nav:start -->'), 'Bottom nav preserved');
+    assert.ok(
+      afterAppend.indexOf(marker) < afterAppend.indexOf('## L3 进阶补充'),
+      'New content appended after existing body',
+    );
+    assert.ok(
+      afterAppend.indexOf('## L3 进阶补充') < afterAppend.indexOf('<!-- learnings:nav:start -->'),
+      'Appended content placed before bottom nav block',
+    );
+
+    // Session entry tracks agentId alongside sessionId
+    await vault.setNodeSessionId(topicDir, 'what-is-trading', 'sess-hermes-1', 'hermes');
+    const entry = await vault.getNodeSessionEntry(topicDir, 'what-is-trading');
+    assert.deepEqual(entry, { sessionId: 'sess-hermes-1', agentId: 'hermes' });
+  } finally {
+    await fs.rm(tmpVault, { recursive: true, force: true });
   }
 });

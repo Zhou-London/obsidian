@@ -1,32 +1,18 @@
 import path from 'node:path';
-import type {
-  BoardState,
-  CardWidgetData,
-  InteractiveWebWidgetData,
-  Widget,
-} from 'open-board/core';
+import type { BoardState, InteractiveWebWidgetData } from 'open-board/core';
 import { PromptLoader, resolvePackagePromptsDir } from 'open-board/server';
 import type {
-  MasteryLevel,
   NodeNeighborSummary,
   QuizWidgetData,
   ReviewPoolObserveRequest,
   RoadmapNode,
   VaultIntentRequest,
 } from '../shared/types.js';
-
-export function masteryLevelLabel(level: MasteryLevel | 1 | 2 | 3): string {
-  switch (level) {
-    case 1:
-      return '了解';
-    case 2:
-      return '基础知识';
-    case 3:
-      return '进阶';
-    default:
-      return '未开始';
-  }
-}
+import {
+  getMasteryLevelLabel,
+  isBlankNoteScaffold,
+  isCardWidget,
+} from '../shared/vault-helpers.js';
 
 export interface NodePromptContext {
   slug: string;
@@ -56,10 +42,6 @@ export function createVaultPromptLoader(options?: {
   });
 }
 
-function isCardWidget(w: Widget): w is Widget & { data: CardWidgetData } {
-  return w.type === 'card' || w.type === 'knowledge-card';
-}
-
 function formatBoardBrief(board: BoardState): string {
   const activeWidgets = board.widgets.filter((w) => !w.collapsed);
   if (activeWidgets.length === 0) return '当前白板为空。';
@@ -80,76 +62,76 @@ function formatBoardBrief(board: BoardState): string {
           : `（${statusText}尚未交互）`;
       } else if (w.type === 'quiz') {
         const data = w.data as unknown as QuizWidgetData;
-        extra = `（目标=${masteryLevelLabel(data.targetLevel)}, 状态=${data.status}, 题数=${data.questions?.length ?? 0}）`;
+        extra = `（目标=${getMasteryLevelLabel(data.targetLevel)}, 状态=${data.status}, 题数=${data.questions?.length ?? 0}）`;
       }
       return `- [${w.id}] ${w.type}「${w.title}」位置(${w.layout.x},${w.layout.y}) ${extra}`;
     })
     .join('\n');
 }
 
-function formatNodeHeader(ctx: NodePromptContext): string {
-  const { topicTitle, node, parents, children } = ctx;
-  const learnedParents = parents
+function formatNodeRelations(ctx: NodePromptContext): {
+  learnedParents: string[];
+  childrenLabels: string[];
+  criteriaLines: string;
+} {
+  const learnedParents = ctx.parents
     .filter((p) => p.level >= 1 || p.derivedState === 'waived')
-    .map((p) => `${p.code} ${p.title}（${masteryLevelLabel(p.level)}）`);
-  const criteriaLines = [1, 2, 3]
+    .map((p) => `${p.code} ${p.title}（${getMasteryLevelLabel(p.level)}）`);
+  const childrenLabels = ctx.children.map((c) => `${c.code} ${c.title}`);
+  const criteriaLines = ([1, 2, 3] as const)
     .map((lv) => {
-      const text = node.exitCriteria[String(lv)];
-      return text ? `- ${masteryLevelLabel(lv as 1 | 2 | 3)}：${text}` : null;
+      const text = ctx.node.exitCriteria[String(lv)];
+      return text ? `- ${getMasteryLevelLabel(lv)}：${text}` : null;
     })
     .filter(Boolean)
     .join('\n');
+  return { learnedParents, childrenLabels, criteriaLines };
+}
+
+function formatExistingNoteBlock(noteMarkdown: string | null): string {
+  if (isBlankNoteScaffold(noteMarkdown)) return '';
+  const trimmed = noteMarkdown!.trim();
+  const excerpt = trimmed.length > 2400 ? `${trimmed.slice(0, 2400)}\n…（后续已截断）` : trimmed;
+  return `【当前已有 Obsidian 笔记正文（如升级归档，请在此基础上增补修订，保留用户原有批注与要点）】\n${excerpt}`;
+}
+
+function formatNodeHeader(ctx: NodePromptContext): string {
+  const { topicTitle, node } = ctx;
+  const { learnedParents, childrenLabels, criteriaLines } = formatNodeRelations(ctx);
 
   return [
     `【当前学习节点】${topicTitle} / ${node.code} · ${node.title}`,
     `【当前白板 boardId】${ctx.board.boardId}`,
     `【核心摘要】${node.summary}`,
-    `【当前掌握度】${masteryLevelLabel(node.level)}`,
+    `【当前掌握度】${getMasteryLevelLabel(node.level)}`,
     learnedParents.length > 0
       ? `【已掌握前置节点（可用于类比讲解）】${learnedParents.join('、')}`
       : '【前置节点】无或尚未学习',
-    children.length > 0
-      ? `【后续将解锁节点】${children.map((c) => `${c.code} ${c.title}`).join('、')}`
-      : '',
+    childrenLabels.length > 0 ? `【后续将解锁节点】${childrenLabels.join('、')}` : '',
     criteriaLines ? `【掌握标准】\n${criteriaLines}` : '',
+    formatExistingNoteBlock(ctx.noteMarkdown),
     `【当前白板组件】\n${formatBoardBrief(ctx.board)}`,
   ]
     .filter(Boolean)
     .join('\n');
 }
 
-/**
- * Concise Vault learning context + rubric prompt rendered from `prompts/system.md`
- * whenever any turn runs on a `vault:<slug>/<nodeId>` board.
- */
 export function buildVaultSystemContextPrompt(
   ctx: NodePromptContext,
   loader: PromptLoader = defaultVaultPromptLoader,
 ): string {
-  const { topicTitle, node, parents, children } = ctx;
-  const learnedParents = parents
-    .filter((p) => p.level >= 1 || p.derivedState === 'waived')
-    .map((p) => `${p.code} ${p.title}（${masteryLevelLabel(p.level)}）`);
-  const criteriaLines = [1, 2, 3]
-    .map((lv) => {
-      const text = node.exitCriteria[String(lv)];
-      return text ? `- ${masteryLevelLabel(lv as 1 | 2 | 3)}：${text}` : null;
-    })
-    .filter(Boolean)
-    .join('\n');
+  const { topicTitle, node } = ctx;
+  const { learnedParents, childrenLabels, criteriaLines } = formatNodeRelations(ctx);
 
   return loader.render('system.md', {
     topicTitle,
     nodeCode: node.code,
     nodeTitle: node.title,
-    currentLevelLabel: masteryLevelLabel(node.level),
+    currentLevelLabel: getMasteryLevelLabel(node.level),
     summaryLine: node.summary ? `- 节点摘要：${node.summary}` : '',
     learnedParentsLine:
       learnedParents.length > 0 ? `- 已掌握前置：${learnedParents.join('、')}` : '',
-    childrenLine:
-      children.length > 0
-        ? `- 后续节点：${children.map((c) => `${c.code} ${c.title}`).join('、')}`
-        : '',
+    childrenLine: childrenLabels.length > 0 ? `- 后续节点：${childrenLabels.join('、')}` : '',
     criteriaBlock: criteriaLines ? `- 掌握标准：\n${criteriaLines}` : '',
   });
 }
@@ -172,7 +154,7 @@ export function buildVaultIntentPrompt(
 
     case 'start_test': {
       const targetLevel = req.targetLevel ?? (ctx.node.level >= 2 ? 3 : 2);
-      const targetLabel = masteryLevelLabel(targetLevel);
+      const targetLabel = getMasteryLevelLabel(targetLevel);
       const criteria = ctx.node.exitCriteria[String(targetLevel)] ?? ctx.node.summary;
       return loader.render('start-test.md', {
         nodeHeader,
@@ -301,5 +283,3 @@ export function buildReviewObservePrompt(
       : '',
   });
 }
-
-export { buildVaultIntentPrompt as buildIntentPrompt };

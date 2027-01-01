@@ -17,8 +17,8 @@ import {
 } from "@heroui/react";
 import { ChevronDown, PenLine, Send } from "lucide-react";
 import type { QuizWidget as QuizWidgetType } from "../../shared/types";
+import { getMasteryLevelLabel } from "../../shared/vault-helpers";
 import { RichMarkdown } from "open-board/web";
-import { getLevelLabel } from "../labels";
 
 interface QuizWidgetProps {
   widget: QuizWidgetType;
@@ -83,7 +83,7 @@ export function QuizWidget({
       <div className="shrink-0 px-4 py-2 border-b border-separator bg-surface-secondary flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
           <Chip size="sm" variant="soft" color="accent">
-            <Chip.Label>{getLevelLabel(widget.data.targetLevel)}测试</Chip.Label>
+            <Chip.Label>{getMasteryLevelLabel(widget.data.targetLevel)}测试</Chip.Label>
           </Chip>
           <Chip
             size="sm"

@@ -4,20 +4,22 @@ import path from 'node:path';
 import type {
   AiChatWidget,
   BoardState,
-  CardWidget,
   InkGroupWidget,
   InteractiveWebWidget,
   SketchWidget,
   Widget,
 } from 'open-board/core';
-import type {
-  McpToolCallResult,
-  McpToolDefinition,
-  PermissionHookInput,
-  PermissionHookResult,
-  ExtensionRouteContext,
-  OpenBoardExtension,
-  OpenBoardExtensionApi,
+import {
+  buildDefaultBoardSystemPrompt,
+  createOpenBoardPromptLoader,
+  findNonOverlappingPosition,
+  type McpToolCallResult,
+  type McpToolDefinition,
+  type PermissionHookInput,
+  type PermissionHookResult,
+  type ExtensionRouteContext,
+  type OpenBoardExtension,
+  type OpenBoardExtensionApi,
 } from 'open-board/server';
 import type {
   ArchiveConfirmRequest,
@@ -37,18 +39,30 @@ import type {
   VaultRoadmapUpdatedEventPayload,
 } from '../shared/types.js';
 import {
+  NODE_ID_RE,
+  SLUG_RE,
+  isCardWidget,
+  isDrawingWidget,
+  isInteractiveWebWidget,
+  isNoteWidget,
+  isQuizWidget,
+  nextZIndex,
+} from '../shared/vault-helpers.js';
+import {
   buildReviewObservePrompt,
   buildVaultIntentPrompt,
   buildVaultSystemContextPrompt,
   createVaultPromptLoader,
 } from './prompts.js';
-import { assertPathInside, validateVaultRoot, VaultService } from './vault.js';
+import {
+  assertPathInside,
+  isPathInsideDir,
+  validateVaultRoot,
+  VaultService,
+} from './vault.js';
 
-export const VAULT_PLUGIN_ID = 'vault-study';
-export const VAULT_BOARD_PREFIX = 'vault:';
-
-const SLUG_RE = /^[a-z0-9][a-z0-9-]*$/;
-const NODE_ID_RE = /^[a-z0-9][a-z0-9_-]*$/;
+const VAULT_PLUGIN_ID = 'vault-study';
+const VAULT_BOARD_PREFIX = 'vault:';
 const ROUTE_PREFIX = '/api/vault';
 
 const VALID_INTENTS = new Set<VaultIntentType>([
@@ -88,9 +102,6 @@ const ASSET_MIME_TYPES: Record<string, string> = {
   '.md': 'text/markdown; charset=utf-8',
 };
 
-const GRID_STEP = 8;
-const PLACEMENT_MARGIN = 24;
-
 class PluginHttpError extends Error {
   readonly status: number;
 
@@ -105,7 +116,7 @@ export function makeVaultBoardId(slug: string, nodeId: string): string {
   return `${VAULT_BOARD_PREFIX}${slug}/${nodeId}`;
 }
 
-export function parseVaultBoardId(boardId: string): { slug: string; nodeId: string } | null {
+function parseVaultBoardId(boardId: string): { slug: string; nodeId: string } | null {
   if (!boardId.startsWith(VAULT_BOARD_PREFIX)) return null;
   const rest = boardId.slice(VAULT_BOARD_PREFIX.length);
   const slashIdx = rest.indexOf('/');
@@ -132,10 +143,16 @@ function stripDataUrlPrefix(raw: string): { mimeType?: string; base64: string } 
   return { base64: raw.replace(/\s+/g, '') };
 }
 
-function isPathInsideDir(parentDir: string, targetPath: string): boolean {
-  const parent = path.resolve(parentDir);
-  const target = path.resolve(targetPath);
-  return target === parent || target.startsWith(parent + path.sep);
+async function readConfiguredDefaultAgentId(dataDir: string): Promise<string | null> {
+  try {
+    const raw = JSON.parse(await fs.readFile(path.join(dataDir, 'config.json'), 'utf-8')) as {
+      settings?: { defaultAgentId?: unknown };
+    };
+    const id = raw?.settings?.defaultAgentId;
+    return typeof id === 'string' && id.trim() ? id.trim() : null;
+  } catch {
+    return null;
+  }
 }
 
 function sanitizeWidgetId(raw: unknown, prefix: string): string {
@@ -143,98 +160,6 @@ function sanitizeWidgetId(raw: unknown, prefix: string): string {
     return raw.trim();
   }
   return `${prefix}-${crypto.randomBytes(4).toString('hex')}`;
-}
-
-function snap8(v: number): number {
-  return Math.round(v / GRID_STEP) * GRID_STEP;
-}
-
-function rectsOverlap(
-  a: { x: number; y: number; w: number; h: number },
-  b: { x: number; y: number; w: number; h: number },
-  margin = PLACEMENT_MARGIN,
-): boolean {
-  return !(
-    a.x + a.w + margin <= b.x ||
-    b.x + b.w + margin <= a.x ||
-    a.y + a.h + margin <= b.y ||
-    b.y + b.h + margin <= a.y
-  );
-}
-
-function findNonOverlappingPosition(
-  widgets: Widget[],
-  w: number,
-  h: number,
-  anchorWidgetId?: string,
-): { x: number; y: number } {
-  const width = Math.max(240, snap8(w));
-  const height = Math.max(160, snap8(h));
-  const activeBoxes = widgets
-    .filter((item) => !item.layout.minimized && !item.collapsed)
-    .map((item) => ({
-      id: item.id,
-      x: item.layout.x,
-      y: item.layout.y,
-      w: item.layout.w,
-      h: item.layout.h,
-    }));
-
-  const fits = (x: number, y: number): boolean => {
-    if (x < 24 || y < 24) return false;
-    const candidate = { x, y, w: width, h: height };
-    return !activeBoxes.some((box) => rectsOverlap(candidate, box));
-  };
-
-  if (anchorWidgetId) {
-    const anchorWidget = widgets.find((item) => item.id === anchorWidgetId);
-    if (anchorWidget) {
-      const anchor = anchorWidget.layout;
-      const candidates = [
-        { x: snap8(anchor.x + anchor.w + PLACEMENT_MARGIN), y: snap8(anchor.y) },
-        { x: snap8(anchor.x), y: snap8(anchor.y + anchor.h + PLACEMENT_MARGIN) },
-        { x: snap8(anchor.x - width - PLACEMENT_MARGIN), y: snap8(anchor.y) },
-        { x: snap8(anchor.x), y: snap8(anchor.y - height - PLACEMENT_MARGIN) },
-      ];
-      for (const pos of candidates) {
-        if (fits(pos.x, pos.y)) return pos;
-      }
-    }
-  }
-
-  const startX = 448;
-  const maxX = 1120;
-  const maxY = 4096;
-  for (let y = 24; y <= maxY; y += 32) {
-    for (let x = startX; x <= maxX; x += 32) {
-      const sx = snap8(x);
-      const sy = snap8(y);
-      if (fits(sx, sy)) return { x: sx, y: sy };
-    }
-  }
-
-  const maxBottom = activeBoxes.reduce((acc, b) => Math.max(acc, b.y + b.h), 24);
-  return { x: startX, y: snap8(maxBottom + PLACEMENT_MARGIN) };
-}
-
-function nextZIndex(widgets: Widget[]): number {
-  return widgets.reduce((max, w) => Math.max(max, w.layout.z ?? 0), 0) + 1;
-}
-
-function isQuizWidget(w: Widget): w is QuizWidget {
-  return w.type === 'quiz';
-}
-
-function isNoteWidget(w: Widget): w is NoteWidget {
-  return w.type === 'note';
-}
-
-function isCardOrWebWidget(w: Widget): w is CardWidget | InteractiveWebWidget {
-  return w.type === 'card' || w.type === 'knowledge-card' || w.type === 'interactive-web';
-}
-
-function isDrawingWidget(w: Widget): w is InkGroupWidget | SketchWidget {
-  return w.type === 'ink-group' || w.type === 'sketch';
 }
 
 function createDefaultAiChatWidget(now: string): AiChatWidget {
@@ -281,9 +206,9 @@ function buildWidgetHtmlUrl(boardId: string, widgetId: string): string {
   return `/api/boards/${encodeURIComponent(boardId)}/widgets/${encodeURIComponent(widgetId)}/html`;
 }
 
-function buildPushQuizDefinition(name: string): McpToolDefinition {
+function buildPushQuizDefinition(): McpToolDefinition {
   return {
-    name,
+    name: 'vault_push_quiz',
     description:
       'Place or update an interactive mastery test card (了解 / 基础知识 / 进阶) on the active Vault learning whiteboard.',
     inputSchema: {
@@ -327,9 +252,9 @@ function buildPushQuizDefinition(name: string): McpToolDefinition {
   };
 }
 
-function buildProposeArchiveDefinition(name: string): McpToolDefinition {
+function buildProposeArchiveDefinition(): McpToolDefinition {
   return {
-    name,
+    name: 'vault_propose_archive',
     description:
       'Submit a mastery archive proposal ONLY AFTER verifying genuine learner answers. Prompts the user to review & confirm saving the Obsidian note, exporting sketches, and lighting up the roadmap node.',
     inputSchema: {
@@ -385,6 +310,7 @@ export function createVaultStudyExtension(
 ): OpenBoardExtension {
   let cachedAllowedWriteDirs: string[] = [];
   let lastActiveVaultBoardId: string | null = null;
+  const promptedVaultSessions = new Set<string>();
 
   return {
     id: VAULT_PLUGIN_ID,
@@ -401,7 +327,11 @@ export function createVaultStudyExtension(
         dataDir: api.dataDir,
         promptsDir: options?.promptsDir,
       });
+      const openBoardPromptLoader = createOpenBoardPromptLoader({
+        dataDir: api.dataDir,
+      });
       lastActiveVaultBoardId = null;
+      promptedVaultSessions.clear();
 
       const refreshAllowedWriteDirs = async (): Promise<void> => {
         try {
@@ -438,9 +368,6 @@ export function createVaultStudyExtension(
         );
       };
 
-      // ---------------------------------------------------------------------
-      // 1. Storage Adapter (`vault:<slug>/<nodeId>` -> `<topicDir>/.roadmap/studio/<nodeId>`)
-      // ---------------------------------------------------------------------
       api.registerStorageAdapter({
         prefix: VAULT_BOARD_PREFIX,
 
@@ -478,7 +405,7 @@ export function createVaultStudyExtension(
             noteMarkdown = nodeCtx.noteMarkdown;
             noteRelPath = nodeCtx.node.noteRelPath;
             if (!sessionId) {
-              sessionId = await vault.getNodeSessionId(nodeCtx.topicDir, nodeId);
+              sessionId = (await vault.getNodeSessionEntry(nodeCtx.topicDir, nodeId))?.sessionId ?? null;
             }
           } catch {
             // best-effort enrichment when loading board metadata
@@ -581,9 +508,6 @@ export function createVaultStudyExtension(
         },
       });
 
-      // ---------------------------------------------------------------------
-      // 2. Permission Hook (Tiered auto-allow for Vault Study operations)
-      // ---------------------------------------------------------------------
       api.registerPermissionHook((input: PermissionHookInput): PermissionHookResult | null => {
         const lowerTool = input.toolName.trim().toLowerCase();
         const explicit = input.explicitToolName.trim().toLowerCase();
@@ -640,9 +564,6 @@ export function createVaultStudyExtension(
         return null;
       });
 
-      // ---------------------------------------------------------------------
-      // 3. Prompt Hook (Concise Vault node context + mastery rubric)
-      // ---------------------------------------------------------------------
       api.registerPromptHook(async ({ board }) => {
         if (!board.boardId.startsWith(VAULT_BOARD_PREFIX)) return null;
         const parsed = parseVaultBoardId(board.boardId);
@@ -667,10 +588,6 @@ export function createVaultStudyExtension(
         }
       });
 
-      // ---------------------------------------------------------------------
-      // 4. MCP Tools: `vault_push_quiz` (+ `studio_push_quiz`) &
-      //    `vault_propose_archive` (+ `studio_propose_archive`)
-      // ---------------------------------------------------------------------
       const handlePushQuiz = async (
         args: Record<string, unknown>,
       ): Promise<McpToolCallResult> => {
@@ -866,25 +783,14 @@ export function createVaultStudyExtension(
       };
 
       api.registerMcpTool({
-        definition: buildPushQuizDefinition('vault_push_quiz'),
+        definition: buildPushQuizDefinition(),
         handler: handlePushQuiz,
       });
       api.registerMcpTool({
-        definition: buildPushQuizDefinition('studio_push_quiz'),
-        handler: handlePushQuiz,
-      });
-      api.registerMcpTool({
-        definition: buildProposeArchiveDefinition('vault_propose_archive'),
-        handler: handleProposeArchive,
-      });
-      api.registerMcpTool({
-        definition: buildProposeArchiveDefinition('studio_propose_archive'),
+        definition: buildProposeArchiveDefinition(),
         handler: handleProposeArchive,
       });
 
-      // ---------------------------------------------------------------------
-      // 5. HTTP Routes under `/api/vault/...`
-      // ---------------------------------------------------------------------
       const handleRouteInner = async (ctx: ExtensionRouteContext): Promise<boolean> => {
         const { pathname, method, url } = ctx;
         if (pathname !== ROUTE_PREFIX && !pathname.startsWith(`${ROUTE_PREFIX}/`)) {
@@ -892,7 +798,6 @@ export function createVaultStudyExtension(
         }
         const subPath = pathname.slice(ROUTE_PREFIX.length) || '/';
 
-        // GET /api/vault/home
         if (subPath === '/home' && method === 'GET') {
           const asOf = url.searchParams.get('date') ?? undefined;
           const home = await vault.getHomeSummary(asOf);
@@ -901,7 +806,6 @@ export function createVaultStudyExtension(
           return true;
         }
 
-        // GET /api/vault/review-pool
         if (subPath === '/review-pool' && method === 'GET') {
           const asOf = url.searchParams.get('date') ?? undefined;
           const pool = await vault.getReviewPool(asOf);
@@ -909,7 +813,6 @@ export function createVaultStudyExtension(
           return true;
         }
 
-        // POST /api/vault/review-pool/grade
         if (subPath === '/review-pool/grade' && method === 'POST') {
           const body = await ctx.readJsonBody<ReviewPoolGradeRequest>();
           const graded = await vault.gradeReviewItem(body);
@@ -927,7 +830,6 @@ export function createVaultStudyExtension(
           return true;
         }
 
-        // POST /api/vault/review-pool/observe
         if (subPath === '/review-pool/observe' && method === 'POST') {
           const body = await ctx.readJsonBody<ReviewPoolObserveRequest>();
           if (!body.target?.trim() || !body.title?.trim()) {
@@ -944,8 +846,13 @@ export function createVaultStudyExtension(
             imageMimeType = body.imageMimeType ?? decoded.mimeType ?? 'image/png';
           }
 
+          const explicitAgentId =
+            typeof body.agentId === 'string' && body.agentId.trim()
+              ? body.agentId.trim()
+              : undefined;
+
           const result = await api.runStatelessPrompt({
-            agentId: api.getDefaultAgentId(),
+            agentId: explicitAgentId,
             cwd: vaultRoot,
             promptText,
             imageBase64,
@@ -962,7 +869,6 @@ export function createVaultStudyExtension(
           return true;
         }
 
-        // GET /api/vault/roadmaps/:slug/assets/*
         const assetMatch = subPath.match(/^\/roadmaps\/([^/]+)\/assets\/(.+)$/);
         if (assetMatch && method === 'GET') {
           const slug = safeDecode(assetMatch[1]);
@@ -991,17 +897,16 @@ export function createVaultStudyExtension(
           return true;
         }
 
-        // GET /api/vault/roadmaps/:slug
         const roadmapMatch = subPath.match(/^\/roadmaps\/([^/]+)$/);
         if (roadmapMatch && method === 'GET') {
           const slug = safeDecode(roadmapMatch[1]);
-          const graph = await vault.getRoadmapGraph(slug);
+          const asOf = url.searchParams.get('date') ?? undefined;
+          const graph = await vault.getRoadmapGraph(slug, asOf);
           void refreshAllowedWriteDirs();
           ctx.sendJson(200, graph);
           return true;
         }
 
-        // Node actions: /api/vault/nodes/:slug/:nodeId/<action>
         const nodeActionMatch = subPath.match(/^\/nodes\/([^/]+)\/([^/]+)\/(.+)$/);
         if (nodeActionMatch) {
           const slug = safeDecode(nodeActionMatch[1]);
@@ -1009,7 +914,6 @@ export function createVaultStudyExtension(
           const action = nodeActionMatch[3];
           const boardId = makeVaultBoardId(slug, nodeId);
 
-          // POST /api/vault/nodes/:slug/:nodeId/intent
           if (action === 'intent' && method === 'POST') {
             const body = await ctx.readJsonBody<VaultIntentRequest>();
             const intent = body.intent;
@@ -1026,8 +930,25 @@ export function createVaultStudyExtension(
             const nodeCtx = await vault.getNodeContext(slug, nodeId);
             lastActiveVaultBoardId = boardId;
             let board = await api.loadBoard(boardId);
-            const existingSessionId =
-              (await vault.getNodeSessionId(nodeCtx.topicDir, nodeId)) ?? board.sessionId ?? null;
+            const sessionEntry = await vault.getNodeSessionEntry(nodeCtx.topicDir, nodeId);
+            const explicitAgentId =
+              typeof body.agentId === 'string' && body.agentId.trim()
+                ? body.agentId.trim()
+                : undefined;
+            const configuredDefaultAgent = await readConfiguredDefaultAgentId(api.dataDir);
+            const previousAgentId = board.agentId || sessionEntry?.agentId || undefined;
+            const agentSwitched =
+              Boolean(explicitAgentId && previousAgentId && explicitAgentId !== previousAgentId) ||
+              Boolean(
+                !explicitAgentId &&
+                  !board.agentId &&
+                  sessionEntry?.agentId &&
+                  configuredDefaultAgent &&
+                  sessionEntry.agentId !== configuredDefaultAgent,
+              );
+            const existingSessionId = agentSwitched
+              ? null
+              : (sessionEntry?.sessionId ?? board.sessionId ?? null);
 
             // Skip already-observed sketches during silent pen_idle_observe
             if (intent === 'pen_idle_observe') {
@@ -1061,7 +982,7 @@ export function createVaultStudyExtension(
 
             const nextWidgets = board.widgets.map((w) => {
               if (intent === 'clarify_widget' && body.widgetId && w.id === body.widgetId) {
-                if (isCardOrWebWidget(w)) {
+                if (isCardWidget(w) || isInteractiveWebWidget(w)) {
                   clarifiedTitle = w.title;
                   effectiveClarifyAttempt = Math.max(
                     body.clarifyAttempt ?? 0,
@@ -1122,19 +1043,38 @@ export function createVaultStudyExtension(
                 ? { ...body, clarifyAttempt: effectiveClarifyAttempt }
                 : body;
 
-            const promptText = buildVaultIntentPrompt(
-              {
-                slug,
-                topicTitle: nodeCtx.graph.title,
-                node: nodeCtx.node,
-                parents: nodeCtx.parents,
-                children: nodeCtx.children,
-                board,
-                noteMarkdown: nodeCtx.noteMarkdown,
-              },
+            const nodePromptCtx = {
+              slug,
+              topicTitle: nodeCtx.graph.title,
+              node: nodeCtx.node,
+              parents: nodeCtx.parents,
+              children: nodeCtx.children,
+              board,
+              noteMarkdown: nodeCtx.noteMarkdown,
+            };
+            const intentPromptText = buildVaultIntentPrompt(
+              nodePromptCtx,
               effectiveReq,
               vaultPromptLoader,
             );
+
+            // For ACP clients without private `systemPromptAppend` (e.g. hermes-acp, claude-code-acp),
+            // prepend the Open Board + Vault system primer once per session so MCP tool usage is always known.
+            const effectiveAgentKey =
+              explicitAgentId ?? board.agentId ?? configuredDefaultAgent ?? 'default';
+            const promptSessionKey = `${effectiveAgentKey}:${existingSessionId ?? boardId}`;
+            const needsSystemPrimer =
+              !promptedVaultSessions.has(promptSessionKey) &&
+              (intent !== 'pen_idle_observe' || effectiveAgentKey !== 'agy');
+            const promptText = needsSystemPrimer
+              ? [
+                  buildDefaultBoardSystemPrompt(board, openBoardPromptLoader),
+                  buildVaultSystemContextPrompt(nodePromptCtx, vaultPromptLoader),
+                  intentPromptText,
+                ]
+                  .filter((part) => part.trim().length > 0)
+                  .join('\n\n')
+              : intentPromptText;
 
             const isSilent = intent === 'pen_idle_observe';
             const skipUserMessage = intent === 'enter_node' || intent === 'pen_idle_observe';
@@ -1162,10 +1102,8 @@ export function createVaultStudyExtension(
               ? undefined
               : body.text?.trim() || defaultUserLabel;
 
-            const agentId =
-              typeof body.agentId === 'string' && body.agentId.trim()
-                ? body.agentId.trim()
-                : board.agentId || api.getDefaultAgentId();
+            // Omit agentId when unset so Open Board dynamically reads fresh `settings.defaultAgentId`
+            const agentId = explicitAgentId ?? board.agentId ?? undefined;
 
             const turnResult = await api.runBoardTurn({
               boardId,
@@ -1184,22 +1122,33 @@ export function createVaultStudyExtension(
               audioMimeType: body.audioMimeType,
             });
 
+            promptedVaultSessions.add(promptSessionKey);
             if (turnResult.sessionId) {
-              if (turnResult.sessionId !== existingSessionId) {
-                await vault.setNodeSessionId(nodeCtx.topicDir, nodeId, turnResult.sessionId);
-              }
+              promptedVaultSessions.add(`${effectiveAgentKey}:${turnResult.sessionId}`);
               const latestBoard = await api.loadBoard(boardId);
+              const resolvedAgentId =
+                explicitAgentId ?? latestBoard.agentId ?? configuredDefaultAgent ?? undefined;
+              if (turnResult.sessionId !== existingSessionId || agentSwitched) {
+                await vault.setNodeSessionId(
+                  nodeCtx.topicDir,
+                  nodeId,
+                  turnResult.sessionId,
+                  resolvedAgentId,
+                );
+              }
               if (
                 latestBoard.sessionId !== turnResult.sessionId ||
                 latestBoard.pluginId !== VAULT_PLUGIN_ID ||
                 latestBoard.slug !== slug ||
-                latestBoard.nodeId !== nodeId
+                latestBoard.nodeId !== nodeId ||
+                (explicitAgentId && latestBoard.agentId !== explicitAgentId)
               ) {
                 await api.saveBoard(boardId, {
                   ...latestBoard,
                   pluginId: VAULT_PLUGIN_ID,
                   slug,
                   nodeId,
+                  agentId: explicitAgentId ?? latestBoard.agentId,
                   cwd: latestBoard.cwd || vaultRoot,
                   sessionId: turnResult.sessionId,
                 });
@@ -1216,7 +1165,6 @@ export function createVaultStudyExtension(
             return true;
           }
 
-          // POST /api/vault/nodes/:slug/:nodeId/archive/confirm
           if (action === 'archive/confirm' && method === 'POST') {
             const body = await ctx.readJsonBody<ArchiveConfirmRequest>();
             const resp = await vault.confirmArchive(slug, nodeId, body);
@@ -1294,7 +1242,6 @@ export function createVaultStudyExtension(
             return true;
           }
 
-          // POST /api/vault/nodes/:slug/:nodeId/archive/dismiss
           if (action === 'archive/dismiss' && method === 'POST') {
             vault.validateNodeId(nodeId);
             await vault.getTopicDir(slug);
@@ -1315,7 +1262,6 @@ export function createVaultStudyExtension(
             return true;
           }
 
-          // POST /api/vault/nodes/:slug/:nodeId/override
           if (action === 'override' && method === 'POST') {
             const body = await ctx.readJsonBody<OverrideRequest>();
             const node = await vault.applyNodeOverride(slug, nodeId, body);
@@ -1331,7 +1277,6 @@ export function createVaultStudyExtension(
           }
         }
 
-        // GET /api/vault/nodes/:slug/:nodeId (strictly read-only on first visit)
         const nodeMatch = subPath.match(/^\/nodes\/([^/]+)\/([^/]+)$/);
         if (nodeMatch && method === 'GET') {
           const slug = safeDecode(nodeMatch[1]);
@@ -1343,7 +1288,9 @@ export function createVaultStudyExtension(
           const persisted = await vault.hasPersistedBoard(nodeCtx.topicDir, nodeId);
           const board = await api.loadBoard(boardId);
           const sessionId =
-            (await vault.getNodeSessionId(nodeCtx.topicDir, nodeId)) ?? board.sessionId ?? null;
+            (await vault.getNodeSessionEntry(nodeCtx.topicDir, nodeId))?.sessionId ??
+            board.sessionId ??
+            null;
 
           const response: NodeWorkspaceResponse = {
             slug,
@@ -1397,26 +1344,7 @@ export function createVaultStudyExtension(
     async teardown(): Promise<void> {
       cachedAllowedWriteDirs = [];
       lastActiveVaultBoardId = null;
+      promptedVaultSessions.clear();
     },
   };
 }
-
-export {
-  assertPathInside,
-  decodeBase64Png,
-  splitNotePreservingScaffold,
-  stripFrontmatterAndNav,
-  validateVaultRoot,
-  VaultService,
-  type VaultctlRunner,
-  type VaultRootValidationResult,
-  type VaultServiceOptions,
-} from './vault.js';
-export {
-  buildReviewObservePrompt,
-  buildVaultIntentPrompt,
-  buildVaultSystemContextPrompt,
-  createVaultPromptLoader,
-  masteryLevelLabel,
-  type NodePromptContext,
-} from './prompts.js';

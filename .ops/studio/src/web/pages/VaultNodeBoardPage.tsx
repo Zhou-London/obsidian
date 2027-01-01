@@ -26,22 +26,30 @@ import type {
   ArchiveProposal,
   BoardState,
   CardWidget,
-  InkGroupWidget,
   InteractiveWebWidget,
   NodeWorkspaceResponse,
-  NoteWidget as NoteWidgetType,
-  QuizWidget as QuizWidgetType,
-  SketchWidget,
   VaultArchiveCommittedEventPayload,
   VaultArchiveProposalEventPayload,
   Widget,
   WidgetMasteryStatus,
 } from "../../shared/types";
-import type { AppShellOverflowItem } from "open-board/web";
-import type { OverflowMenuItem } from "open-board/web";
-import { renderInkGroupToPngDataUrl, renderSketchToPngDataUrl } from "open-board/web";
-import { BoardPage, type BoardPagePluginContext } from "open-board/web";
+import {
+  isCardWidget,
+  isDrawingWidget,
+  isInteractiveWebWidget,
+  isNoteWidget,
+  isQuizWidget,
+  nextZIndex,
+} from "../../shared/vault-helpers";
+import type { AppShellOverflowItem, OverflowMenuItem } from "open-board/web";
+import {
+  BoardPage,
+  useStudioSettings,
+  type BoardPagePluginContext,
+} from "open-board/web";
 import { getVaultAssetBaseUrl, vaultApi } from "../api";
+import { AgentSelector } from "../components/AgentSelector";
+import { renderDrawingToPngDataUrl } from "../drawing";
 import { getNodeStateChipColor, getNodeStateLabel } from "../labels";
 import { ArchiveModal } from "../modals/ArchiveModal";
 import { CollapsedCardsModal } from "../modals/CollapsedCardsModal";
@@ -50,38 +58,45 @@ import { QuizWidget } from "../widgets/QuizWidget";
 
 type TeachingWidget = CardWidget | InteractiveWebWidget;
 
-function isCardWidget(w: Widget): w is CardWidget {
-  return w.type === "card" || w.type === "knowledge-card";
-}
-
-function isInteractiveWebWidget(w: Widget): w is InteractiveWebWidget {
-  return w.type === "interactive-web";
-}
-
-function isDrawWidget(w: Widget): w is SketchWidget | InkGroupWidget {
-  return (
-    (w.type === "sketch" || w.type === "ink-group") &&
-    typeof w.data === "object" &&
-    w.data !== null &&
-    Array.isArray((w.data as { strokes?: unknown }).strokes)
-  );
-}
-
 function isTeachingWidget(w: Widget): w is TeachingWidget {
   if (w.collapsed) return false;
   if (isInteractiveWebWidget(w)) return true;
-  if (isCardWidget(w) && w.data.variant !== "annotation") {
-    return true;
-  }
-  return false;
+  return isCardWidget(w) && w.data.variant !== "annotation";
 }
 
-function isQuizWidget(w: Widget): w is QuizWidgetType {
-  return w.type === "quiz";
-}
-
-function isNoteWidget(w: Widget): w is NoteWidgetType {
-  return w.type === "note";
+function updateTeachingWidgetMastery(
+  widgets: Widget[],
+  widgetId: string,
+  masteryStatus: WidgetMasteryStatus | undefined,
+  clarifyCount?: number,
+): Widget[] {
+  const now = new Date().toISOString();
+  return widgets.map((w): Widget => {
+    if (w.id !== widgetId) return w;
+    if (isCardWidget(w)) {
+      return {
+        ...w,
+        data: {
+          ...w.data,
+          masteryStatus,
+          ...(clarifyCount !== undefined ? { clarifyCount } : {}),
+        },
+        updatedAt: now,
+      };
+    }
+    if (isInteractiveWebWidget(w)) {
+      return {
+        ...w,
+        data: {
+          ...w.data,
+          masteryStatus,
+          ...(clarifyCount !== undefined ? { clarifyCount } : {}),
+        },
+        updatedAt: now,
+      };
+    }
+    return w;
+  });
 }
 
 function asArchiveProposal(value: unknown): ArchiveProposal | null {
@@ -96,10 +111,6 @@ function asArchiveProposal(value: unknown): ArchiveProposal | null {
     return value as ArchiveProposal;
   }
   return null;
-}
-
-function findNextZ(widgets: Widget[]): number {
-  return widgets.reduce((max, w) => Math.max(max, w.layout.z ?? 1), 1) + 1;
 }
 
 interface VaultBoardOverlayProps {
@@ -164,17 +175,18 @@ function VaultBoardOverlay({
 export function VaultNodeBoardPage() {
   const { slug = "", nodeId = "" } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
+  const { settings, updateSettings } = useStudioSettings();
 
   const boardId = slug && nodeId ? `vault:${slug}/${nodeId}` : "";
   const assetBaseUrl = slug ? getVaultAssetBaseUrl(slug) : undefined;
 
   const [workspace, setWorkspace] = useState<NodeWorkspaceResponse | null>(null);
   const [syncedBoard, setSyncedBoard] = useState<BoardState | null>(null);
+  const [selectedAgentId, setSelectedAgentId] = useState<string | null>(null);
   const [isStreaming, setIsStreaming] = useState(false);
   const [collapsedModalOpen, setCollapsedModalOpen] = useState(false);
   const [clarifyingWidgetId, setClarifyingWidgetId] = useState<string | null>(null);
 
-  // Auto-test 3s countdown state
   const [countdownSec, setCountdownSec] = useState<number | null>(null);
   const [autoTestDismissedSig, setAutoTestDismissedSig] = useState<string | null>(null);
   const [autoTestTriggeredSig, setAutoTestTriggeredSig] = useState<string | null>(null);
@@ -183,12 +195,12 @@ export function VaultNodeBoardPage() {
   const autoStartedRef = useRef(false);
   const commitHandledAtRef = useRef(0);
 
-  // Reset per-node transient state when navigating between nodes
   useEffect(() => {
     autoStartedRef.current = false;
     pluginCtxRef.current = null;
     setWorkspace(null);
     setSyncedBoard(null);
+    setSelectedAgentId(null);
     setIsStreaming(false);
     setCollapsedModalOpen(false);
     setClarifyingWidgetId(null);
@@ -201,6 +213,7 @@ export function VaultNodeBoardPage() {
     const res = await vaultApi.getNodeWorkspace(slug, nodeId);
     setWorkspace(res);
     setSyncedBoard(res.board);
+    setSelectedAgentId((prev) => prev ?? res.board.agentId ?? null);
     const visible = res.board.widgets.filter((w) => !w.collapsed);
     const loadedTeaching = visible.filter(isTeachingWidget);
     if (
@@ -212,7 +225,18 @@ export function VaultNodeBoardPage() {
     return res.board;
   }, [slug, nodeId]);
 
-  // Auto-trigger enter_node once when coming from Roadmap ready node (?autoStart=1)
+  const activeAgentId =
+    selectedAgentId ?? syncedBoard?.agentId ?? settings.defaultAgentId ?? undefined;
+
+  const handleSwitchNodeAgent = useCallback(
+    async (nextAgentId: string, label: string) => {
+      setSelectedAgentId(nextAgentId);
+      await updateSettings({ defaultAgentId: nextAgentId });
+      toast.success(`已切换为 ${label}，下一条消息将使用该助手`);
+    },
+    [updateSettings],
+  );
+
   useEffect(() => {
     if (!workspace || !syncedBoard || autoStartedRef.current) return;
     if (searchParams.get("autoStart") !== "1") return;
@@ -224,13 +248,15 @@ export function VaultNodeBoardPage() {
     );
     const hasMessages = (chatWidget?.data.messages.length ?? 0) > 0;
     if (!hasMessages && slug && nodeId) {
-      void vaultApi.sendNodeIntent(slug, nodeId, { intent: "enter_node" }).catch((err) => {
-        toast.danger(
-          err instanceof Error ? err.message : "启动教练开讲失败，可直接输入问题开始。",
-        );
-      });
+      void vaultApi
+        .sendNodeIntent(slug, nodeId, { intent: "enter_node", agentId: activeAgentId })
+        .catch((err) => {
+          toast.danger(
+            err instanceof Error ? err.message : "启动教练开讲失败，可直接输入问题开始。",
+          );
+        });
     }
-  }, [workspace, syncedBoard, searchParams, setSearchParams, slug, nodeId]);
+  }, [workspace, syncedBoard, searchParams, setSearchParams, slug, nodeId, activeAgentId]);
 
   const visibleWidgets = useMemo(
     () => (syncedBoard?.widgets ?? []).filter((w) => !w.collapsed),
@@ -278,13 +304,13 @@ export function VaultNodeBoardPage() {
       await vaultApi.sendNodeIntent(slug, nodeId, {
         intent: "start_test",
         targetLevel,
+        agentId: activeAgentId,
       });
     } catch (err) {
       toast.danger(err instanceof Error ? err.message : "开始测试失败，请稍后重试。");
     }
-  }, [slug, nodeId, teachingSignature, workspace]);
+  }, [slug, nodeId, teachingSignature, workspace, activeAgentId]);
 
-  // Auto-test 3s countdown when ALL active teaching widgets reach "understood"
   useEffect(() => {
     const shouldCountdown =
       allUnderstood &&
@@ -334,18 +360,20 @@ export function VaultNodeBoardPage() {
           await vaultApi.sendNodeIntent(slug, nodeId, {
             intent: "challenge_advanced",
             targetLevel: 3,
+            agentId: activeAgentId,
           });
         } else {
           await vaultApi.sendNodeIntent(slug, nodeId, {
             intent: "start_test",
             targetLevel: workspace?.node.effectiveLevel === 3 ? 3 : 2,
+            agentId: activeAgentId,
           });
         }
       } catch (err) {
         toast.danger(err instanceof Error ? err.message : "发起请求失败，请稍后重试。");
       }
     },
-    [slug, nodeId, workspace?.node.effectiveLevel],
+    [slug, nodeId, workspace?.node.effectiveLevel, activeAgentId],
   );
 
   const handleSetMastery = useCallback(
@@ -357,24 +385,7 @@ export function VaultNodeBoardPage() {
         setAutoTestDismissedSig(null);
         ctx.mutateBoard((prev) => ({
           ...prev,
-          widgets: prev.widgets.map((w): Widget => {
-            if (w.id !== widget.id) return w;
-            if (isCardWidget(w)) {
-              return {
-                ...w,
-                data: { ...w.data, masteryStatus: "understood" },
-                updatedAt: new Date().toISOString(),
-              };
-            }
-            if (isInteractiveWebWidget(w)) {
-              return {
-                ...w,
-                data: { ...w.data, masteryStatus: "understood" },
-                updatedAt: new Date().toISOString(),
-              };
-            }
-            return w;
-          }),
+          widgets: updateTeachingWidgetMastery(prev.widgets, widget.id, "understood"),
         }));
         return;
       }
@@ -396,24 +407,12 @@ export function VaultNodeBoardPage() {
           ctx.mutateBoard(
             (prev) => ({
               ...prev,
-              widgets: prev.widgets.map((w): Widget => {
-                if (w.id !== widget.id) return w;
-                if (isCardWidget(w)) {
-                  return {
-                    ...w,
-                    data: { ...w.data, masteryStatus: status, clarifyCount },
-                    updatedAt: new Date().toISOString(),
-                  };
-                }
-                if (isInteractiveWebWidget(w)) {
-                  return {
-                    ...w,
-                    data: { ...w.data, masteryStatus: status, clarifyCount },
-                    updatedAt: new Date().toISOString(),
-                  };
-                }
-                return w;
-              }),
+              widgets: updateTeachingWidgetMastery(
+                prev.widgets,
+                widget.id,
+                status,
+                clarifyCount,
+              ),
             }),
             false,
           );
@@ -427,6 +426,7 @@ export function VaultNodeBoardPage() {
               intent: "clarify_widget",
               widgetId: widget.id,
               clarifyAttempt: attempt,
+              agentId: activeAgentId,
             });
           } catch (err) {
             setClarifyingWidgetId(null);
@@ -438,7 +438,7 @@ export function VaultNodeBoardPage() {
         })();
       }
     },
-    [slug, nodeId],
+    [slug, nodeId, activeAgentId],
   );
 
   const handleSubmitQuiz = useCallback(
@@ -452,26 +452,13 @@ export function VaultNodeBoardPage() {
 
       let imageBase64: string | undefined;
       const drawWidget = ctx?.board.widgets.find(
-        (w): w is SketchWidget | InkGroupWidget =>
+        (w) =>
           !w.collapsed &&
-          isDrawWidget(w) &&
+          isDrawingWidget(w) &&
           (linkedSketchId ? w.id === linkedSketchId : w.data.strokes.length > 0),
       );
-      if (drawWidget && drawWidget.data.strokes.length > 0) {
-        imageBase64 =
-          drawWidget.type === "ink-group"
-            ? renderInkGroupToPngDataUrl(
-                drawWidget.data.strokes,
-                drawWidget.layout.w,
-                drawWidget.layout.h,
-                "light",
-              )
-            : renderSketchToPngDataUrl(drawWidget.data.strokes, {
-                width: 960,
-                height: 640,
-                background: drawWidget.data.background ?? "paper",
-                theme: "light",
-              });
+      if (drawWidget && isDrawingWidget(drawWidget) && drawWidget.data.strokes.length > 0) {
+        imageBase64 = renderDrawingToPngDataUrl(drawWidget);
       }
 
       await ctx?.flushPendingBoardSave();
@@ -505,10 +492,11 @@ export function VaultNodeBoardPage() {
         imageBase64,
         imageMimeType: imageBase64 ? "image/png" : undefined,
         text: "我已提交测试答案，请帮我核对并给出反馈。",
+        agentId: activeAgentId,
       });
       toast.success("已提交测试答案");
     },
-    [slug, nodeId],
+    [slug, nodeId, activeAgentId],
   );
 
   const handleSendChatIntent = useCallback(
@@ -519,9 +507,10 @@ export function VaultNodeBoardPage() {
         text: params.text,
         audioBase64: params.audioBase64,
         audioMimeType: params.audioMimeType,
+        agentId: activeAgentId,
       });
     },
-    [slug, nodeId],
+    [slug, nodeId, activeAgentId],
   );
 
   const handleSendPenIdleIntent = useCallback(
@@ -538,9 +527,10 @@ export function VaultNodeBoardPage() {
         sketchRevision: params.sketchRevision,
         imageBase64: params.imageBase64,
         imageMimeType: params.imageMimeType,
+        agentId: activeAgentId,
       });
     },
-    [slug, nodeId],
+    [slug, nodeId, activeAgentId],
   );
 
   const handleCustomWsEvent = useCallback(
@@ -772,6 +762,12 @@ export function VaultNodeBoardPage() {
           </Chip.Label>
         </Chip>
       ) : null}
+      <AgentSelector
+        compact
+        value={activeAgentId ?? null}
+        isDisabled={isStreaming}
+        onChange={handleSwitchNodeAgent}
+      />
     </>
   ) : undefined;
 
@@ -826,6 +822,7 @@ export function VaultNodeBoardPage() {
             widgets={ctx.board.widgets}
             slug={slug}
             assetBaseUrl={assetBaseUrl}
+            existingNoteMarkdown={workspace?.noteMarkdown ?? null}
             onConfirm={async (payload: ArchiveConfirmRequest) => {
               const res = await vaultApi.confirmArchive(slug, nodeId, payload);
               commitHandledAtRef.current = Date.now();
@@ -854,7 +851,7 @@ export function VaultNodeBoardPage() {
                     ? {
                         ...w,
                         collapsed: false,
-                        layout: { ...w.layout, z: findNextZ(prev.widgets) },
+                        layout: { ...w.layout, z: nextZIndex(prev.widgets) },
                       }
                     : w,
                 ),

@@ -3,7 +3,7 @@
   "title": "从零入门交易",
   "goal": "建立清晰的交易市场底层认知，理解主流交易品种与策略图谱的收益/风险来源，并能独立完成一份可执行、带风控与回测意识的 1 页交易系统说明书（模拟盘闭环）。",
   "metrics": {
-    "as_of": "2026-12-28",
+    "as_of": "2027-01-01",
     "target_level": 2,
     "total_active_nodes": 24,
     "total_pruned_nodes": 0,
@@ -16,7 +16,7 @@
     "target_met_nodes": 3,
     "ready_count": 4,
     "locked_count": 17,
-    "review_due_total": 0,
+    "review_due_total": 3,
     "waived_count": 0,
     "total_est_hours": 50.5,
     "remaining_hours_to_target": 45.5
@@ -30,7 +30,7 @@
       "started": 3,
       "target_met": 3,
       "ready": 1,
-      "review_due": 0,
+      "review_due": 3,
       "est_hours_total": 8.0
     },
     {
@@ -125,7 +125,92 @@
       "title": "综合实战：模拟盘与交易系统"
     }
   ],
-  "today_reviews": [],
+  "today_reviews": [
+    {
+      "id": "what-is-trading",
+      "code": "N01",
+      "title": "交易本质与博弈结构",
+      "stage": "s1-foundations",
+      "level": 2,
+      "level_label": "应用",
+      "effective_level": 2,
+      "derived_state": "proficient",
+      "review_due": true,
+      "retention": 0.7575,
+      "stability_days": 18.0,
+      "next_review_at": "2026-12-30",
+      "last_reviewed_at": "2026-12-27",
+      "review_count": 1,
+      "est_hours": 1.5,
+      "remaining_hours_to_target": 0.0,
+      "downstream_count": 23,
+      "on_critical_path": true,
+      "unmet_prereqs": [],
+      "soft_parents": [],
+      "exit_criteria": {
+        "1": "能用自己的话说明投资与交易的区别，以及为何短期交易扣除费用后是负和博弈。",
+        "2": "给定 3 个真实案例（指数长期定投、财报短线博弈、高频做市），能判别其收益来源是风险溢价、价差还是对手盘转移。",
+        "3": "能分析“市场有效假说”在哪些条件下成立/失效，以及散户的真实优势与劣势。"
+      },
+      "summary": "区分投资、交易与投机；理解一级/二级市场、正和价值增长与短期零和/扣费负和博弈。"
+    },
+    {
+      "id": "order-book-mechanics",
+      "code": "N02",
+      "title": "订单簿与撮合机制",
+      "stage": "s1-foundations",
+      "level": 2,
+      "level_label": "应用",
+      "effective_level": 2,
+      "derived_state": "proficient",
+      "review_due": true,
+      "retention": 0.7575,
+      "stability_days": 18.0,
+      "next_review_at": "2026-12-30",
+      "last_reviewed_at": "2026-12-27",
+      "review_count": 1,
+      "est_hours": 1.5,
+      "remaining_hours_to_target": 0.0,
+      "downstream_count": 21,
+      "on_critical_path": true,
+      "unmet_prereqs": [],
+      "soft_parents": [],
+      "exit_criteria": {
+        "1": "能解释 Bid、Ask、点差和成交量分别代表什么，以及为何小盘资产点差通常更大。",
+        "2": "给定一张模拟五档盘口，能算出一笔大额市价单的加权平均成交价和冲击成本。",
+        "3": "能解释流动性枯竭时为何会产生剧烈插针/跳空，以及做市商的风险来源（逆向选择）。"
+      },
+      "summary": "掌握买卖盘（Bid/Ask）、点差（Spread）、盘口深度、做市商与 Maker/Taker 撮合逻辑。"
+    },
+    {
+      "id": "trading-costs-leverage",
+      "code": "N04",
+      "title": "交易成本、保证金与杠杆",
+      "stage": "s1-foundations",
+      "level": 2,
+      "level_label": "应用",
+      "effective_level": 2,
+      "derived_state": "proficient",
+      "review_due": true,
+      "retention": 0.7575,
+      "stability_days": 18.0,
+      "next_review_at": "2026-12-30",
+      "last_reviewed_at": "2026-12-27",
+      "review_count": 1,
+      "est_hours": 2.0,
+      "remaining_hours_to_target": 0.0,
+      "downstream_count": 15,
+      "on_critical_path": false,
+      "unmet_prereqs": [],
+      "soft_parents": [],
+      "exit_criteria": {
+        "1": "能列举显性成本与隐性成本，并解释高杠杆为何既放大收益也急剧缩小容错空间。",
+        "2": "给定本金、杠杆倍数、维持保证金率与手续费，能算出强平价格和盈亏平衡涨幅。",
+        "3": "能论证为何高频小波段策略极易被成本吞噬，并识别交叉保证金 vs 逐仓保证金的尾险权衡。"
+      },
+      "summary": "算清佣金、滑点、印花税、隔夜利息与资金费率；理解初始/维持保证金与爆仓机制。"
+    }
+  ],
   "deferred_reviews_count": 0,
   "recommended_next": [
     {
@@ -216,23 +301,23 @@
   "upgrade_candidates": [],
   "forecast_30d": [
     {
-      "date": "2026-12-30",
+      "date": "2027-01-01",
       "count": 3,
       "nodes": [
         {
           "id": "what-is-trading",
           "code": "N01",
-          "title": "交易本质与博弈结构"
+          "title": "交易本质与博弈结构 (逾期)"
         },
         {
           "id": "order-book-mechanics",
           "code": "N02",
-          "title": "订单簿与撮合机制"
+          "title": "订单簿与撮合机制 (逾期)"
         },
         {
           "id": "trading-costs-leverage",
           "code": "N04",
-          "title": "交易成本、保证金与杠杆"
+          "title": "交易成本、保证金与杠杆 (逾期)"
         }
       ]
     }
@@ -247,8 +332,8 @@
       "level_label": "应用",
       "effective_level": 2,
       "derived_state": "proficient",
-      "review_due": false,
-      "retention": 0.946,
+      "review_due": true,
+      "retention": 0.7575,
       "stability_days": 18.0,
       "next_review_at": "2026-12-30",
       "last_reviewed_at": "2026-12-27",
@@ -275,8 +360,8 @@
       "level_label": "应用",
       "effective_level": 2,
       "derived_state": "proficient",
-      "review_due": false,
-      "retention": 0.946,
+      "review_due": true,
+      "retention": 0.7575,
       "stability_days": 18.0,
       "next_review_at": "2026-12-30",
       "last_reviewed_at": "2026-12-27",
@@ -331,8 +416,8 @@
       "level_label": "应用",
       "effective_level": 2,
       "derived_state": "proficient",
-      "review_due": false,
-      "retention": 0.946,
+      "review_due": true,
+      "retention": 0.7575,
       "stability_days": 18.0,
       "next_review_at": "2026-12-30",
       "last_reviewed_at": "2026-12-27",

@@ -17,29 +17,23 @@ export interface StartVaultStudioServerOptions {
   promptsDir?: string;
 }
 
-export function resolveDefaultVaultRoot(): string {
-  if (process.env.VAULT_ROOT && process.env.VAULT_ROOT.trim()) {
+function resolveDefaultVaultRoot(): string {
+  if (process.env.VAULT_ROOT?.trim()) {
     return path.resolve(process.env.VAULT_ROOT.trim());
   }
-  // <vaultRoot>/.ops/studio/dist/server -> <vaultRoot>
+  // Compiled layout: <vaultRoot>/.ops/studio/dist/server -> <vaultRoot>
   return path.resolve(__dirname, '../../../..');
 }
 
-export function resolveDefaultVaultDataDir(): string {
-  if (process.env.VAULT_STUDIO_DATA_DIR && process.env.VAULT_STUDIO_DATA_DIR.trim()) {
-    return path.resolve(process.env.VAULT_STUDIO_DATA_DIR.trim());
-  }
-  if (process.env.OPEN_BOARD_DATA_DIR && process.env.OPEN_BOARD_DATA_DIR.trim()) {
-    return path.resolve(process.env.OPEN_BOARD_DATA_DIR.trim());
-  }
-  return path.join(os.homedir(), '.vault-studio');
+function resolveDefaultVaultDataDir(): string {
+  const envDir = process.env.VAULT_STUDIO_DATA_DIR?.trim() || process.env.OPEN_BOARD_DATA_DIR?.trim();
+  return envDir ? path.resolve(envDir) : path.join(os.homedir(), '.vault-studio');
 }
 
-export function resolveDefaultVaultWebDistDir(): string {
-  if (process.env.VAULT_STUDIO_WEB_DIST && process.env.VAULT_STUDIO_WEB_DIST.trim()) {
+function resolveDefaultVaultWebDistDir(): string {
+  if (process.env.VAULT_STUDIO_WEB_DIST?.trim()) {
     return path.resolve(process.env.VAULT_STUDIO_WEB_DIST.trim());
   }
-  // dist/server -> dist/web
   return path.resolve(__dirname, '../web');
 }
 
@@ -75,29 +69,12 @@ export async function startVaultStudioServer(
   };
 }
 
-export {
-  VAULT_BOARD_PREFIX,
-  VAULT_PLUGIN_ID,
-  createVaultStudyExtension,
-  makeVaultBoardId,
-  parseVaultBoardId,
-} from './extension.js';
-export {
-  VaultService,
-  assertPathInside,
-  decodeBase64Png,
-  splitNotePreservingScaffold,
-  stripFrontmatterAndNav,
-  validateVaultRoot,
-  type VaultRootValidationResult,
-  type VaultServiceOptions,
-  type VaultctlRunner,
-} from './vault.js';
+export { createVaultStudyExtension, makeVaultBoardId } from './extension.js';
+export { VaultService, validateVaultRoot } from './vault.js';
 export {
   buildReviewObservePrompt,
   buildVaultIntentPrompt,
   buildVaultSystemContextPrompt,
   createVaultPromptLoader,
-  masteryLevelLabel,
   type NodePromptContext,
 } from './prompts.js';

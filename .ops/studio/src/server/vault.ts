@@ -8,6 +8,7 @@ import YAML from 'yaml';
 import type {
   ArchiveConfirmRequest,
   ArchiveConfirmResponse,
+  ArchiveWriteMode,
   HomeSummaryResponse,
   MasteryLevel,
   NodeDerivedState,
@@ -24,12 +25,16 @@ import type {
   RoadmapStage,
 } from '../shared/types.js';
 
+import {
+  NODE_ID_RE,
+  SLUG_RE,
+  isBlankNoteScaffold,
+} from '../shared/vault-helpers.js';
+
 const execFileAsync = promisify(execFile);
 
 const NAV_START = '<!-- learnings:nav:start -->';
 const NAV_END = '<!-- learnings:nav:end -->';
-const SLUG_RE = /^[a-z0-9][a-z0-9-]*$/;
-const NODE_ID_RE = /^[a-z0-9][a-z0-9_-]*$/;
 const UNSAFE_FILENAME_RE = /[\\/:*?"<>|\n\r]+/g;
 const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
@@ -187,7 +192,36 @@ interface RawStateJson {
 
 interface SessionsFile {
   version: 1;
-  nodes: Record<string, { sessionId: string; updatedAt: string }>;
+  nodes: Record<string, { sessionId: string; agentId?: string; updatedAt: string }>;
+}
+
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+function localTodayIso(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function parseIsoUtcMs(iso: string): number | null {
+  if (!ISO_DATE_RE.test(iso)) return null;
+  const [y, m, d] = iso.split('-').map(Number);
+  return Date.UTC(y, m - 1, d);
+}
+
+function computeRetention(
+  stabilityDays: number | null | undefined,
+  lastReviewedAt: string | null | undefined,
+  asOfIso: string,
+): number | null {
+  if (!stabilityDays || stabilityDays <= 0 || !lastReviewedAt) return null;
+  const asOfMs = parseIsoUtcMs(asOfIso);
+  const lastMs = parseIsoUtcMs(lastReviewedAt);
+  if (asOfMs === null || lastMs === null) return null;
+  const days = Math.max(0, Math.round((asOfMs - lastMs) / 86_400_000));
+  return Math.round(Math.exp(-days / stabilityDays) * 10_000) / 10_000;
 }
 
 function clampLevel(v: unknown): MasteryLevel {
@@ -233,9 +267,6 @@ function expandHomePath(raw: string): string {
   return trimmed;
 }
 
-/**
- * Validates that a candidate directory is an initialized Personal Knowledge OS Obsidian Vault.
- */
 export async function validateVaultRoot(vaultRoot: string): Promise<VaultRootValidationResult> {
   if (typeof vaultRoot !== 'string' || vaultRoot.trim().length === 0) {
     return { ok: false, error: '请填写 Obsidian Vault 目录路径' };
@@ -262,9 +293,8 @@ export async function validateVaultRoot(vaultRoot: string): Promise<VaultRootVal
   return { ok: true, resolvedPath };
 }
 
-export function stripFrontmatterAndNav(markdown: string): string {
+function stripFrontmatterAndNav(markdown: string): string {
   let body = markdown;
-  // Strip leading YAML frontmatter
   if (body.startsWith('---\n') || body.startsWith('---\r\n')) {
     const lines = body.split(/\r?\n/);
     for (let i = 1; i < lines.length; i += 1) {
@@ -274,7 +304,6 @@ export function stripFrontmatterAndNav(markdown: string): string {
       }
     }
   }
-  // Strip trailing learnings nav block
   const navStartIdx = body.indexOf(NAV_START);
   if (navStartIdx !== -1) {
     const navEndIdx = body.indexOf(NAV_END, navStartIdx);
@@ -287,7 +316,7 @@ export function stripFrontmatterAndNav(markdown: string): string {
   return body.trim();
 }
 
-export function splitNotePreservingScaffold(existing: string): {
+function splitNotePreservingScaffold(existing: string): {
   frontmatter: string;
   body: string;
   navBlock: string;
@@ -321,7 +350,7 @@ export function splitNotePreservingScaffold(existing: string): {
   };
 }
 
-export function decodeBase64Png(raw: string): Buffer {
+function decodeBase64Png(raw: string): Buffer {
   const cleaned = raw
     .replace(/^data:image\/png(?:;[^,]*)?;base64,/i, '')
     .replace(/\s+/g, '');
@@ -332,13 +361,18 @@ export function decodeBase64Png(raw: string): Buffer {
   return buf;
 }
 
-export function assertPathInside(parentDir: string, candidatePath: string): string {
+export function isPathInsideDir(parentDir: string, candidatePath: string): boolean {
   const resolvedParent = path.resolve(parentDir);
   const resolvedCandidate = path.resolve(candidatePath);
-  if (
-    resolvedCandidate !== resolvedParent &&
-    !resolvedCandidate.startsWith(resolvedParent + path.sep)
-  ) {
+  return (
+    resolvedCandidate === resolvedParent ||
+    resolvedCandidate.startsWith(resolvedParent + path.sep)
+  );
+}
+
+export function assertPathInside(parentDir: string, candidatePath: string): string {
+  const resolvedCandidate = path.resolve(candidatePath);
+  if (!isPathInsideDir(parentDir, resolvedCandidate)) {
     throw new Error(`Path escapes allowed directory: ${candidatePath}`);
   }
   return resolvedCandidate;
@@ -386,6 +420,14 @@ export class VaultService {
 
   async runVaultctl(args: string[]): Promise<{ stdout: string; stderr: string }> {
     return this.runVaultctlFn(args);
+  }
+
+  private async runBuildWithFallback(args: string[]): Promise<{ stdout: string; stderr: string }> {
+    try {
+      return await this.runVaultctl(args);
+    } catch {
+      return await this.runVaultctl([...args, '--no-png']);
+    }
   }
 
   async readVaultConfig(): Promise<RawVaultConfig> {
@@ -467,57 +509,51 @@ export class VaultService {
     return fileExists(boardPath);
   }
 
-  async getNodeSessionId(topicDir: string, nodeId: string): Promise<string | null> {
+  async getNodeSessionEntry(
+    topicDir: string,
+    nodeId: string,
+  ): Promise<{ sessionId: string; agentId?: string } | null> {
     this.validateNodeId(nodeId);
     const studioRoot = path.join(topicDir, '.roadmap', 'studio');
     const spath = assertPathInside(studioRoot, path.join(studioRoot, 'sessions.json'));
     try {
       const raw = JSON.parse(await fs.readFile(spath, 'utf-8')) as SessionsFile;
-      return raw.nodes?.[nodeId]?.sessionId ?? null;
+      const entry = raw.nodes?.[nodeId];
+      if (!entry?.sessionId) return null;
+      return { sessionId: entry.sessionId, agentId: entry.agentId };
     } catch {
       return null;
     }
   }
 
-  async setNodeSessionId(topicDir: string, nodeId: string, sessionId: string): Promise<void> {
+  async setNodeSessionId(
+    topicDir: string,
+    nodeId: string,
+    sessionId: string,
+    agentId?: string,
+  ): Promise<void> {
     this.validateNodeId(nodeId);
     const studioRoot = path.join(topicDir, '.roadmap', 'studio');
     const spath = assertPathInside(studioRoot, path.join(studioRoot, 'sessions.json'));
+    const writeSession = async (): Promise<void> => {
+      let file: SessionsFile = { version: 1, nodes: {} };
+      try {
+        const parsed = JSON.parse(await fs.readFile(spath, 'utf-8')) as SessionsFile;
+        if (parsed && typeof parsed.nodes === 'object' && parsed.nodes !== null) {
+          file = parsed;
+        }
+      } catch {
+        // create fresh sessions.json
+      }
+      file.nodes[nodeId] = {
+        sessionId,
+        ...(agentId ? { agentId } : {}),
+        updatedAt: new Date().toISOString(),
+      };
+      await atomicWriteFile(spath, `${JSON.stringify(file, null, 2)}\n`);
+    };
     const prev = this.sessionLocks.get(spath) ?? Promise.resolve();
-    const task = prev.then(
-      async () => {
-        let file: SessionsFile = { version: 1, nodes: {} };
-        try {
-          const parsed = JSON.parse(await fs.readFile(spath, 'utf-8')) as SessionsFile;
-          if (parsed && typeof parsed.nodes === 'object' && parsed.nodes !== null) {
-            file = parsed;
-          }
-        } catch {
-          // create fresh sessions.json
-        }
-        file.nodes[nodeId] = {
-          sessionId,
-          updatedAt: new Date().toISOString(),
-        };
-        await atomicWriteFile(spath, `${JSON.stringify(file, null, 2)}\n`);
-      },
-      async () => {
-        let file: SessionsFile = { version: 1, nodes: {} };
-        try {
-          const parsed = JSON.parse(await fs.readFile(spath, 'utf-8')) as SessionsFile;
-          if (parsed && typeof parsed.nodes === 'object' && parsed.nodes !== null) {
-            file = parsed;
-          }
-        } catch {
-          // create fresh sessions.json
-        }
-        file.nodes[nodeId] = {
-          sessionId,
-          updatedAt: new Date().toISOString(),
-        };
-        await atomicWriteFile(spath, `${JSON.stringify(file, null, 2)}\n`);
-      },
-    );
+    const task = prev.then(writeSession, writeSession);
     this.sessionLocks.set(
       spath,
       task.then(
@@ -566,17 +602,46 @@ export class VaultService {
     }
   }
 
-  async getRoadmapGraph(slug: string): Promise<RoadmapGraph> {
+  async getRoadmapGraph(slug: string, asOf?: string): Promise<RoadmapGraph> {
     const topicDir = await this.getTopicDir(slug);
     const yamlPath = path.join(topicDir, '.roadmap', 'roadmap.yaml');
     const statePath = path.join(topicDir, '.roadmap', 'state.json');
+    const effectiveAsOf = asOf && ISO_DATE_RE.test(asOf.trim()) ? asOf.trim() : localTodayIso();
 
-    const rawYaml = YAML.parse(await fs.readFile(yamlPath, 'utf-8')) as RawRoadmapYaml;
+    const [yamlRaw, yamlStat] = await Promise.all([
+      fs.readFile(yamlPath, 'utf-8'),
+      fs.stat(yamlPath),
+    ]);
+    const rawYaml = YAML.parse(yamlRaw) as RawRoadmapYaml;
+
     let stateJson: RawStateJson | null = null;
-    if (await fileExists(statePath)) {
-      stateJson = JSON.parse(await fs.readFile(statePath, 'utf-8')) as RawStateJson;
+    let stateOutdatedByYaml = false;
+    try {
+      const stateStat = await fs.stat(statePath);
+      if (stateStat.isFile()) {
+        if (yamlStat.mtimeMs > stateStat.mtimeMs + 1) {
+          stateOutdatedByYaml = true;
+        } else {
+          stateJson = JSON.parse(await fs.readFile(statePath, 'utf-8')) as RawStateJson;
+        }
+      }
+    } catch {
+      stateJson = null;
     }
 
+    // If state.json is missing or older than roadmap.yaml, compute fresh read-only state via vaultctl
+    if (!stateJson || stateOutdatedByYaml) {
+      try {
+        const { stdout } = await this.runVaultctl(['learn', 'state', slug, '--date', effectiveAsOf]);
+        stateJson = JSON.parse(stdout) as RawStateJson;
+      } catch {
+        if (!stateJson && (await fileExists(statePath))) {
+          stateJson = JSON.parse(await fs.readFile(statePath, 'utf-8')) as RawStateJson;
+        }
+      }
+    }
+
+    const needsLiveDateRefresh = !stateJson || stateJson.metrics?.as_of !== effectiveAsOf;
     const sessionNodeIds = await this.readSessionNodeIds(topicDir);
     const rawNodes = rawYaml.nodes ?? [];
     const nodeTitleMap = new Map(rawNodes.map((n) => [n.id, n.title]));
@@ -610,6 +675,19 @@ export class VaultService {
                   ? 'proficient'
                   : 'mastered');
 
+      const stabilityDays = st?.stability_days ?? rawNode.stability_days ?? null;
+      const lastReviewedAt = st?.last_reviewed_at ?? rawNode.last_reviewed_at ?? null;
+      const nextReviewAt = st?.next_review_at ?? rawNode.next_review_at ?? null;
+      const isLearnedState =
+        derivedState === 'familiar' || derivedState === 'proficient' || derivedState === 'mastered';
+
+      const retention = needsLiveDateRefresh
+        ? computeRetention(stabilityDays, lastReviewedAt, effectiveAsOf)
+        : (st?.retention ?? computeRetention(stabilityDays, lastReviewedAt, effectiveAsOf));
+      const reviewDue = needsLiveDateRefresh
+        ? Boolean(isLearnedState && nextReviewAt && nextReviewAt <= effectiveAsOf)
+        : Boolean(st?.review_due ?? false);
+
       nodes.push({
         id: rawNode.id,
         code: rawNode.code,
@@ -622,11 +700,11 @@ export class VaultService {
         statusOverride: rawNode.status_override ?? null,
         overrideReason: rawNode.override_reason ?? null,
         waivedLevel: rawNode.waived_level != null ? clampLevel(rawNode.waived_level) : null,
-        reviewDue: Boolean(st?.review_due ?? false),
-        retention: st?.retention ?? null,
-        stabilityDays: st?.stability_days ?? rawNode.stability_days ?? null,
-        lastReviewedAt: st?.last_reviewed_at ?? rawNode.last_reviewed_at ?? null,
-        nextReviewAt: st?.next_review_at ?? rawNode.next_review_at ?? null,
+        reviewDue,
+        retention,
+        stabilityDays,
+        lastReviewedAt,
+        nextReviewAt,
         reviewCount: Number(st?.review_count ?? rawNode.review_count ?? 0),
         estHours: Number(st?.est_hours ?? rawNode.est_hours ?? 1),
         remainingHoursToTarget: Number(st?.remaining_hours_to_target ?? rawNode.est_hours ?? 0),
@@ -647,6 +725,15 @@ export class VaultService {
       });
     }
 
+    const stageDueCounts = new Map<string, number>();
+    let liveReviewDueTotal = 0;
+    for (const node of nodes) {
+      if (node.reviewDue) {
+        liveReviewDueTotal += 1;
+        stageDueCounts.set(node.stage, (stageDueCounts.get(node.stage) ?? 0) + 1);
+      }
+    }
+
     const stages: RoadmapStage[] = (stateJson?.stages ?? []).map((s) => ({
       id: s.id,
       code: s.code,
@@ -655,7 +742,7 @@ export class VaultService {
       started: s.started,
       targetMet: s.target_met,
       ready: s.ready,
-      reviewDue: s.review_due,
+      reviewDue: needsLiveDateRefresh ? (stageDueCounts.get(s.id) ?? 0) : s.review_due,
       estHoursTotal: s.est_hours_total,
     }));
 
@@ -676,7 +763,7 @@ export class VaultService {
       title: stateJson?.title ?? rawYaml.title ?? slug,
       goal: stateJson?.goal ?? rawYaml.goal ?? '',
       path: toPosixPath(path.relative(this.vaultRoot, topicDir)),
-      asOf: m?.as_of ?? new Date().toISOString().slice(0, 10),
+      asOf: effectiveAsOf,
       metrics: {
         targetLevel: clampLevel(m?.target_level ?? rawYaml.target_level ?? 2),
         totalActiveNodes: m?.total_active_nodes ?? nodes.length,
@@ -684,7 +771,7 @@ export class VaultService {
         targetMetNodes: m?.target_met_nodes ?? 0,
         readyCount: m?.ready_count ?? 0,
         lockedCount: m?.locked_count ?? 0,
-        reviewDueTotal: m?.review_due_total ?? 0,
+        reviewDueTotal: needsLiveDateRefresh ? liveReviewDueTotal : (m?.review_due_total ?? liveReviewDueTotal),
         waivedCount: m?.waived_count ?? 0,
         totalEstHours: m?.total_est_hours ?? 0,
         remainingHoursToTarget: m?.remaining_hours_to_target ?? 0,
@@ -936,17 +1023,12 @@ export class VaultService {
     return toPosixPath(path.relative(topicDir, targetAbs));
   }
 
-  /**
-   * Non-destructively updates a roadmap node's Obsidian note:
-   * - Creates scaffold via `vaultctl learn note --create` if missing
-   * - Strictly preserves YAML frontmatter and bottom `<!-- learnings:nav -->` block
-   * - Embeds saved sketch PNG links cleanly
-   */
   async writeNodeNoteNonDestructive(
     slug: string,
     nodeId: string,
     noteMarkdown: string,
     savedSketches: Array<{ relPath: string; title?: string }>,
+    writeMode: ArchiveWriteMode = 'replace',
   ): Promise<string> {
     this.validateNodeId(nodeId);
     const topicDir = await this.getTopicDir(slug);
@@ -964,25 +1046,29 @@ export class VaultService {
       existing = '';
     }
 
-    const { frontmatter, navBlock } = splitNotePreservingScaffold(existing);
+    const { frontmatter, body: existingBody, navBlock } = splitNotePreservingScaffold(existing);
     let cleanBody = stripFrontmatterAndNav(noteMarkdown);
 
-    // Append sketch markdown images if not already referenced
     const unlinkedSketches = savedSketches.filter((s) => !cleanBody.includes(s.relPath));
     if (unlinkedSketches.length > 0) {
       const sketchLines = unlinkedSketches.map((s, idx) => {
         const label = s.title?.trim() || `手绘草图 ${idx + 1}`;
-        // Note lives in notes/, sketches live in assets/sketches/
+        // Notes live in notes/, sketches live in assets/sketches/
         return `![${label}](../${s.relPath})`;
       });
       cleanBody = `${cleanBody}\n\n## 手绘演草\n\n${sketchLines.join('\n\n')}`;
     }
 
+    const shouldAppend = writeMode === 'append' && !isBlankNoteScaffold(existingBody);
+    const finalBody = shouldAppend
+      ? `${existingBody}\n\n---\n\n${cleanBody.trim()}`
+      : cleanBody.trim();
+
     const parts: string[] = [];
     if (frontmatter) {
       parts.push(frontmatter.trimEnd());
     }
-    parts.push(cleanBody.trim());
+    parts.push(finalBody);
     if (navBlock) {
       parts.push(navBlock);
     }
@@ -1005,6 +1091,7 @@ export class VaultService {
     if (!req.noteMarkdown?.trim()) {
       throw new Error('noteMarkdown is required');
     }
+    const writeMode: ArchiveWriteMode = req.writeMode === 'append' ? 'append' : 'replace';
 
     const savedSketchEntries: Array<{ relPath: string; title?: string }> = [];
     for (let i = 0; i < (req.sketches ?? []).length; i += 1) {
@@ -1019,6 +1106,7 @@ export class VaultService {
       nodeId,
       req.noteMarkdown,
       savedSketchEntries,
+      writeMode,
     );
 
     const assessArgs = [
@@ -1035,14 +1123,7 @@ export class VaultService {
       assessArgs.push('--note', req.summary.trim());
     }
     const assessRes = await this.runVaultctl(assessArgs);
-
-    let buildRes: { stdout: string; stderr: string };
-    try {
-      buildRes = await this.runVaultctl(['build', '--topic', slug]);
-    } catch {
-      // Fallback if d2 binary is unavailable in an isolated environment
-      buildRes = await this.runVaultctl(['build', '--topic', slug, '--no-png']);
-    }
+    const buildRes = await this.runBuildWithFallback(['build', '--topic', slug]);
 
     const { node } = await this.getNodeContext(slug, nodeId);
     return {
@@ -1072,11 +1153,7 @@ export class VaultService {
       args.push('--reason', req.reason.trim());
     }
     await this.runVaultctl(args);
-    try {
-      await this.runVaultctl(['build', '--topic', slug]);
-    } catch {
-      await this.runVaultctl(['build', '--topic', slug, '--no-png']);
-    }
+    await this.runBuildWithFallback(['build', '--topic', slug]);
     const { node } = await this.getNodeContext(slug, nodeId);
     return node;
   }
@@ -1094,16 +1171,11 @@ export class VaultService {
     }
     const res = await this.runVaultctl(args);
 
-    // Refresh vault views
     const isRoadmap = req.target.includes('/') && !req.target.endsWith('.md');
     const buildArgs = isRoadmap
       ? ['build', '--topic', req.target.split('/', 1)[0]]
       : ['build'];
-    try {
-      await this.runVaultctl(buildArgs);
-    } catch {
-      await this.runVaultctl([...buildArgs, '--no-png']);
-    }
+    await this.runBuildWithFallback(buildArgs);
 
     const pool = await this.getReviewPool();
     return {
@@ -1115,5 +1187,3 @@ export class VaultService {
     };
   }
 }
-
-export { VaultService as VaultAdapter };

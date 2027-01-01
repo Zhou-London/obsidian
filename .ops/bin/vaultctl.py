@@ -59,11 +59,6 @@ def _refresh_global_dashboard(as_of) -> Path:
     return write_global_dashboard(srs_state, bundles)
 
 
-# ---------------------------------------------------------------------------
-# Top-level commands: today, build
-# ---------------------------------------------------------------------------
-
-
 def cmd_today(args: argparse.Namespace) -> int:
     as_of = parse_date(args.date)
     bundles = load_all_roadmap_bundles(as_of)
@@ -177,11 +172,6 @@ def cmd_build(args: argparse.Namespace) -> int:
     return 0
 
 
-# ---------------------------------------------------------------------------
-# SRS subcommands
-# ---------------------------------------------------------------------------
-
-
 def cmd_srs_list(args: argparse.Namespace) -> int:
     as_of = parse_date(args.date)
     bundles = load_all_roadmap_bundles(as_of)
@@ -278,11 +268,6 @@ def cmd_srs_remove(args: argparse.Namespace) -> int:
     rel = remove_note(args.note)
     print(f"Removed SRS note from tracking: {rel}")
     return 0
-
-
-# ---------------------------------------------------------------------------
-# Learn (Roadmap) subcommands
-# ---------------------------------------------------------------------------
 
 
 def cmd_learn_list(args: argparse.Namespace) -> int:
@@ -419,6 +404,18 @@ def cmd_learn_next(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_learn_state(args: argparse.Namespace) -> int:
+    data, _ = load_roadmap(args.topic)
+    errors, _ = validate_roadmap(data)
+    if errors:
+        for e in errors:
+            print(f"ERROR: {e}", file=sys.stderr)
+        return 1
+    state = compute_state(data, parse_date(args.date))
+    print(json.dumps(state, ensure_ascii=False, indent=2))
+    return 0
+
+
 def cmd_learn_assess(args: argparse.Namespace) -> int:
     res = apply_assess(
         args.topic,
@@ -489,11 +486,6 @@ def cmd_learn_focus(args: argparse.Namespace) -> int:
     compile_d2(d2_bin, fp, png_out=png_out, layout=args.layout, make_png=not args.no_png)
     print(f"Built {vault_rel_posix(png_out if not args.no_png else fp)}")
     return 0
-
-
-# ---------------------------------------------------------------------------
-# Argument Parser
-# ---------------------------------------------------------------------------
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -590,6 +582,11 @@ def build_parser() -> argparse.ArgumentParser:
     plnx.add_argument("topic")
     plnx.add_argument("--date")
     plnx.set_defaults(func=cmd_learn_next)
+
+    plst = lsub.add_parser("state", help="Compute live read-only full state JSON for a learning topic")
+    plst.add_argument("topic")
+    plst.add_argument("--date")
+    plst.set_defaults(func=cmd_learn_state)
 
     pla = lsub.add_parser("assess", help="Record verified mastery level assessment (L1/L2/L3)")
     pla.add_argument("topic")

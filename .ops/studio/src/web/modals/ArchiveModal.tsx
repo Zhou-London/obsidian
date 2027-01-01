@@ -19,30 +19,25 @@ import { CheckCircle2 } from "lucide-react";
 import type {
   ArchiveConfirmRequest,
   ArchiveProposal,
-  InkGroupWidget,
-  SketchWidget,
+  ArchiveWriteMode,
   Widget,
 } from "../../shared/types";
+import {
+  getMasteryLevelLabel,
+  isBlankNoteScaffold,
+  isDrawingWidget,
+} from "../../shared/vault-helpers";
 import { RichMarkdown } from "open-board/web";
-import { renderInkGroupToPngDataUrl, renderSketchToPngDataUrl } from "open-board/web";
-import { getLevelLabel } from "../labels";
+import { renderDrawingToPngDataUrl } from "../drawing";
 
 interface ArchiveModalProps {
   proposal: ArchiveProposal | null;
   widgets: Widget[];
   slug: string;
   assetBaseUrl?: string;
+  existingNoteMarkdown?: string | null;
   onConfirm: (payload: ArchiveConfirmRequest) => Promise<void>;
   onDismiss: () => Promise<void>;
-}
-
-function isDrawWidget(w: Widget): w is SketchWidget | InkGroupWidget {
-  return (
-    (w.type === "sketch" || w.type === "ink-group") &&
-    typeof w.data === "object" &&
-    w.data !== null &&
-    Array.isArray((w.data as { strokes?: unknown }).strokes)
-  );
 }
 
 export function ArchiveModal({
@@ -50,10 +45,16 @@ export function ArchiveModal({
   widgets,
   slug,
   assetBaseUrl,
+  existingNoteMarkdown,
   onConfirm,
   onDismiss,
 }: ArchiveModalProps) {
+  const hasExistingNote = useMemo(
+    () => !isBlankNoteScaffold(existingNoteMarkdown),
+    [existingNoteMarkdown],
+  );
   const [level, setLevel] = useState<1 | 2 | 3>(2);
+  const [writeMode, setWriteMode] = useState<ArchiveWriteMode>("replace");
   const [noteMarkdown, setNoteMarkdown] = useState("");
   const [selectedSketchIds, setSelectedSketchIds] = useState<string[]>([]);
   const [noteError, setNoteError] = useState<string | null>(null);
@@ -63,21 +64,13 @@ export function ArchiveModal({
 
   const sketchPreviews = useMemo(() => {
     if (!proposal) return [];
-    const drawWidgets = widgets
-      .filter(isDrawWidget)
-      .filter((w) => w.data.strokes.length > 0);
-    return drawWidgets.map((dw) => ({
-      widget: dw,
-      pngDataUrl:
-        dw.type === "ink-group"
-          ? renderInkGroupToPngDataUrl(dw.data.strokes, dw.layout.w, dw.layout.h, "light")
-          : renderSketchToPngDataUrl(dw.data.strokes, {
-              width: 960,
-              height: 640,
-              background: dw.data.background ?? "paper",
-              theme: "light",
-            }),
-    }));
+    return widgets
+      .filter(isDrawingWidget)
+      .filter((w) => w.data.strokes.length > 0)
+      .map((dw) => ({
+        widget: dw,
+        pngDataUrl: renderDrawingToPngDataUrl(dw),
+      }));
   }, [proposal, widgets]);
 
   const lastProposalIdRef = useRef<string | null>(null);
@@ -89,6 +82,7 @@ export function ArchiveModal({
     if (lastProposalIdRef.current === proposal.id) return;
     lastProposalIdRef.current = proposal.id;
     setLevel(proposal.recommendedLevel);
+    setWriteMode(hasExistingNote ? "append" : "replace");
     setNoteMarkdown(proposal.noteMarkdown);
     const defaultIds =
       proposal.sketchWidgetIds.length > 0
@@ -97,7 +91,7 @@ export function ArchiveModal({
     setSelectedSketchIds(defaultIds);
     setNoteError(null);
     setSubmitError(null);
-  }, [proposal, sketchPreviews]);
+  }, [proposal, sketchPreviews, hasExistingNote]);
 
   const setSketchSelected = (id: string, selected: boolean) => {
     setSelectedSketchIds((prev) =>
@@ -130,6 +124,7 @@ export function ArchiveModal({
         noteMarkdown: trimmed,
         summary: proposal.summary,
         sketches,
+        writeMode: hasExistingNote ? writeMode : "replace",
       });
     } catch (err) {
       setSubmitError(
@@ -168,7 +163,7 @@ export function ArchiveModal({
               </Modal.Heading>
               {proposal ? (
                 <Chip size="sm" color="success" variant="soft">
-                  <Chip.Label>建议：{getLevelLabel(proposal.recommendedLevel)}</Chip.Label>
+                  <Chip.Label>建议：{getMasteryLevelLabel(proposal.recommendedLevel)}</Chip.Label>
                 </Chip>
               ) : null}
             </div>
@@ -195,6 +190,18 @@ export function ArchiveModal({
               </Surface>
             ) : null}
 
+            {hasExistingNote ? (
+              <Alert status="warning">
+                <Alert.Indicator />
+                <Alert.Content>
+                  <Alert.Title>该节点已有 Obsidian 笔记</Alert.Title>
+                  <Alert.Description className="text-xs">
+                    默认以「追加」写入，避免覆盖你在 Obsidian 中的手写批注；若本次草稿已整合全文，也可手动切换为覆盖正文。
+                  </Alert.Description>
+                </Alert.Content>
+              </Alert>
+            ) : null}
+
             <div className="flex flex-col gap-2">
               <Label id="archive-level-label" className="text-sm font-medium text-foreground">
                 掌握等级
@@ -210,7 +217,7 @@ export function ArchiveModal({
                   <Tabs.List aria-labelledby="archive-level-label">
                     {([1, 2, 3] as const).map((lvl) => (
                       <Tabs.Tab key={lvl} id={String(lvl)}>
-                        {getLevelLabel(lvl)}
+                        {getMasteryLevelLabel(lvl)}
                         <Tabs.Indicator />
                       </Tabs.Tab>
                     ))}
@@ -218,6 +225,34 @@ export function ArchiveModal({
                 </Tabs.ListContainer>
               </Tabs>
             </div>
+
+            {hasExistingNote ? (
+              <div className="flex flex-col gap-2">
+                <Label id="archive-write-mode-label" className="text-sm font-medium text-foreground">
+                  笔记写入方式
+                </Label>
+                <Tabs
+                  selectedKey={writeMode}
+                  onSelectionChange={(key) => {
+                    const val = String(key);
+                    if (val === "append" || val === "replace") setWriteMode(val);
+                  }}
+                >
+                  <Tabs.ListContainer>
+                    <Tabs.List aria-labelledby="archive-write-mode-label">
+                      <Tabs.Tab id="append">
+                        追加到原笔记末尾（保留批注）
+                        <Tabs.Indicator />
+                      </Tabs.Tab>
+                      <Tabs.Tab id="replace">
+                        覆盖原正文
+                        <Tabs.Indicator />
+                      </Tabs.Tab>
+                    </Tabs.List>
+                  </Tabs.ListContainer>
+                </Tabs>
+              </div>
+            ) : null}
 
             {sketchPreviews.length > 0 ? (
               <div className="flex flex-col gap-2">
@@ -264,13 +299,19 @@ export function ArchiveModal({
               <Tabs.ListContainer>
                 <Tabs.List aria-label="笔记预览与编辑">
                   <Tabs.Tab id="preview">
-                    预览笔记
+                    预览本次草稿
                     <Tabs.Indicator />
                   </Tabs.Tab>
                   <Tabs.Tab id="edit">
                     编辑正文
                     <Tabs.Indicator />
                   </Tabs.Tab>
+                  {hasExistingNote ? (
+                    <Tabs.Tab id="existing">
+                      查看原笔记
+                      <Tabs.Indicator />
+                    </Tabs.Tab>
+                  ) : null}
                 </Tabs.List>
               </Tabs.ListContainer>
 
@@ -305,6 +346,20 @@ export function ArchiveModal({
                   {noteError ? <FieldError>{noteError}</FieldError> : null}
                 </TextField>
               </Tabs.Panel>
+
+              {hasExistingNote ? (
+                <Tabs.Panel id="existing" className="p-0">
+                  <Surface variant="secondary" className="rounded-2xl">
+                    <ScrollShadow className="max-h-64 p-4">
+                      <RichMarkdown
+                        markdown={existingNoteMarkdown ?? ""}
+                        slug={slug}
+                        assetBaseUrl={assetBaseUrl}
+                      />
+                    </ScrollShadow>
+                  </Surface>
+                </Tabs.Panel>
+              ) : null}
             </Tabs>
           </Modal.Body>
 

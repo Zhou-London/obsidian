@@ -13,7 +13,7 @@ import {
   TextField,
 } from "@heroui/react";
 import type { RoadmapNode } from "../../shared/types";
-import { getLevelLabel } from "../labels";
+import { getMasteryLevelLabel } from "../../shared/vault-helpers";
 
 interface LockedNodeModalProps {
   node: RoadmapNode | null;
@@ -100,7 +100,7 @@ export function LockedNodeModal({
                           {pre.title ?? pre.id}
                         </span>
                         <Chip size="sm" variant="soft" color="warning" className="shrink-0">
-                          <Chip.Label>需达{getLevelLabel(pre.need)}</Chip.Label>
+                          <Chip.Label>需达{getMasteryLevelLabel(pre.need)}</Chip.Label>
                         </Chip>
                       </Surface>
                     </li>

@@ -11,6 +11,8 @@ Thumbs.db
 .ops/**/*.pyc
 .ops/tmp/
 **/.roadmap/d2/
+# Local WebUI whiteboard / ACP session caches (exported notes & sketch PNGs live in notes/ and assets/sketches/)
+**/.roadmap/studio/
 
 # Vault Study Studio build artifacts & runtime files
 .ops/studio/**/node_modules/

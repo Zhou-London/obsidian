@@ -15,11 +15,12 @@ import {
 import { ChevronDown, RefreshCw, Sparkles } from "lucide-react";
 import type { SketchWidgetData } from "open-board/core";
 import type { ReviewPoolResponse, ReviewQuality } from "../../shared/types";
-import { AppShell } from "open-board/web";
+import { AppShell, useStudioSettings } from "open-board/web";
 import { RichMarkdown } from "open-board/web";
 import { SketchWidget } from "open-board/web";
 import { renderSketchToPngDataUrl } from "open-board/web";
 import { getVaultAssetBaseUrl, vaultApi } from "../api";
+import { AgentSelector } from "../components/AgentSelector";
 import { formatShortDate, getReviewQualityLabel } from "../labels";
 
 function createBlankSketch(): SketchWidgetData {
@@ -38,6 +39,7 @@ function stripDuplicateCode(title: string, code?: string): string {
 
 export function VaultReviewPage() {
   const navigate = useNavigate();
+  const { settings } = useStudioSettings();
   const [pool, setPool] = useState<ReviewPoolResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -102,6 +104,7 @@ export function VaultReviewPage() {
         prompts: currentItem.prompts,
         imageBase64: png,
         imageMimeType: "image/png",
+        agentId: settings.defaultAgentId ?? undefined,
       });
       setAiFeedback(res.feedback);
     } catch (err) {
@@ -159,6 +162,7 @@ export function VaultReviewPage() {
       title="遗忘池"
       backTo="/"
       backLabel="返回首页"
+      headerActions={<AgentSelector compact />}
       headerMeta={
         totalCount > 0 && currentItem ? (
           <Chip size="sm" variant="soft" color="default">
@@ -216,7 +220,6 @@ export function VaultReviewPage() {
         </Card>
       ) : (
         <div className="flex flex-col gap-6">
-          {/* Mobile progress counter */}
           <div className="flex xs:hidden items-center justify-between gap-2 text-xs text-muted font-mono tabular-nums">
             <span className="truncate min-w-0">{stripLeadingEmoji(currentItem.source)}</span>
             <span className="shrink-0">
@@ -224,7 +227,6 @@ export function VaultReviewPage() {
             </span>
           </div>
 
-          {/* Active recall prompt card */}
           <Card variant="default" className="p-6 gap-4">
             <Card.Header className="flex-row flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
@@ -297,7 +299,6 @@ export function VaultReviewPage() {
             </Card.Content>
           </Card>
 
-          {/* Integrated Sketch scratchpad with AI check */}
           <Surface
             variant="default"
             className="rounded-3xl shadow-surface overflow-hidden h-80 md:h-96 flex flex-col"
@@ -362,7 +363,6 @@ export function VaultReviewPage() {
             </Alert>
           ) : null}
 
-          {/* Bottom 3 semantic recall rating buttons — pure HeroUI v3 variants */}
           <div className="grid grid-cols-3 gap-2 xs:gap-4 pt-2">
             <Button
               fullWidth

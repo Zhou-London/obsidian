@@ -17,11 +17,6 @@ export function App() {
             <Route path="/roadmap/:slug" element={<VaultRoadmapPage />} />
             <Route path="/review" element={<VaultReviewPage />} />
             <Route path="/learn/:slug/:nodeId" element={<VaultNodeBoardPage />} />
-            {/* Legacy /vault/* aliases */}
-            <Route path="/vault" element={<Navigate to="/" replace />} />
-            <Route path="/vault/roadmap/:slug" element={<VaultRoadmapPage />} />
-            <Route path="/vault/review" element={<VaultReviewPage />} />
-            <Route path="/vault/learn/:slug/:nodeId" element={<VaultNodeBoardPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </BrowserRouter>

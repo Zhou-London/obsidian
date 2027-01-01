@@ -1,5 +1,6 @@
 import { Button, Card, EmptyState, Modal, ScrollShadow } from "@heroui/react";
-import type { CardWidget, Widget } from "../../shared/types";
+import type { Widget } from "../../shared/types";
+import { isCardWidget } from "../../shared/vault-helpers";
 import { RichMarkdown } from "open-board/web";
 
 interface CollapsedCardsModalProps {
@@ -9,10 +10,6 @@ interface CollapsedCardsModalProps {
   assetBaseUrl?: string;
   onClose: () => void;
   onRestore: (widgetId: string) => void;
-}
-
-function isCardLikeWidget(w: Widget): w is CardWidget {
-  return w.type === "card" || w.type === "knowledge-card";
 }
 
 export function CollapsedCardsModal({
@@ -59,7 +56,7 @@ export function CollapsedCardsModal({
                       恢复到白板
                     </Button>
                   </Card.Header>
-                  {isCardLikeWidget(w) ? (
+                  {isCardWidget(w) ? (
                     <Card.Content>
                       <ScrollShadow className="max-h-48">
                         <RichMarkdown
