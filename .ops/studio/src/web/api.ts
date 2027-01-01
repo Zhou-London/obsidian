@@ -5,6 +5,10 @@ import type {
   BoardState,
   HomeSummaryResponse,
   NodeWorkspaceResponse,
+  NoteContentResponse,
+  NoteSrsMutationRequest,
+  NoteSrsMutationResponse,
+  NotesListResponse,
   OverrideRequest,
   ReviewPoolGradeRequest,
   ReviewPoolGradeResponse,
@@ -23,10 +27,40 @@ export function getVaultAssetBaseUrl(slug: string): string {
   return `${VAULT_API_BASE}/roadmaps/${encodeURIComponent(slug)}/assets/`;
 }
 
+export function getNotesAssetBaseUrl(folder?: string): string {
+  const clean = (folder ?? "").trim().replace(/^\/+|\/+$/g, "");
+  if (!clean) return `${VAULT_API_BASE}/notes/assets/`;
+  const encoded = clean
+    .split("/")
+    .map((seg) => encodeURIComponent(seg))
+    .join("/");
+  return `${VAULT_API_BASE}/notes/assets/${encoded}/`;
+}
+
 export const vaultApi = {
   getHome(date?: string): Promise<HomeSummaryResponse> {
     const qs = date ? `?date=${encodeURIComponent(date)}` : "";
     return requestJson<HomeSummaryResponse>(`${VAULT_API_BASE}/home${qs}`);
+  },
+
+  getNotes(date?: string): Promise<NotesListResponse> {
+    const qs = date ? `?date=${encodeURIComponent(date)}` : "";
+    return requestJson<NotesListResponse>(`${VAULT_API_BASE}/notes${qs}`);
+  },
+
+  getNoteContent(notePath: string, date?: string): Promise<NoteContentResponse> {
+    const params = new URLSearchParams({ path: notePath });
+    if (date) params.set("date", date);
+    return requestJson<NoteContentResponse>(
+      `${VAULT_API_BASE}/notes/content?${params.toString()}`,
+    );
+  },
+
+  mutateNoteSrs(body: NoteSrsMutationRequest): Promise<NoteSrsMutationResponse> {
+    return requestJson<NoteSrsMutationResponse>(`${VAULT_API_BASE}/notes/srs`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
   },
 
   getRoadmap(slug: string): Promise<RoadmapGraph> {

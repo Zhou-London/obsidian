@@ -164,6 +164,70 @@ export interface ReviewPoolItem {
   noteExcerpt?: string;
 }
 
+export type NoteSrsStatus = 'none' | 'active' | 'due' | 'paused';
+
+export type NoteSrsAction = 'add' | 'pause' | 'resume' | 'remove';
+
+export interface VaultNoteItem {
+  path: string;
+  title: string;
+  folder: string;
+  tags: string[];
+  updatedAt: string;
+  srsStatus: NoteSrsStatus;
+  priority: 1 | 2 | 3 | null;
+  retention: number | null;
+  stabilityDays: number | null;
+  nextReviewAt: string | null;
+  reviewCount: number;
+  prompts: string[];
+}
+
+export interface NoteFolderSummary {
+  folder: string;
+  label: string;
+  noteCount: number;
+  srsActiveCount: number;
+  srsDueCount: number;
+  latestUpdatedAt: string;
+  latestNoteTitle: string;
+}
+
+export interface NotesSummary {
+  totalNotes: number;
+  srsActiveCount: number;
+  srsDueCount: number;
+  folders: NoteFolderSummary[];
+}
+
+export interface NotesListResponse {
+  asOf: string;
+  notesDir: string;
+  totalNotes: number;
+  srsActiveCount: number;
+  srsDueCount: number;
+  folders: NoteFolderSummary[];
+  notes: VaultNoteItem[];
+}
+
+export interface NoteContentResponse {
+  note: VaultNoteItem;
+  markdown: string;
+}
+
+export interface NoteSrsMutationRequest {
+  path: string;
+  action: NoteSrsAction;
+  prompts?: string[];
+  priority?: 1 | 2 | 3;
+}
+
+export interface NoteSrsMutationResponse {
+  ok: boolean;
+  output: string;
+  note: VaultNoteItem;
+}
+
 export interface HomeSummaryResponse {
   asOf: string;
   vaultName: string;
@@ -177,6 +241,7 @@ export interface HomeSummaryResponse {
     forecast30d: Record<string, number>;
   };
   roadmaps: RoadmapCardSummary[];
+  notesSummary: NotesSummary;
 }
 
 export interface RoadmapStage {

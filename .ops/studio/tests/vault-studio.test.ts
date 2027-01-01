@@ -31,6 +31,21 @@ async function fetchJson<T = Record<string, unknown>>(
   return { status: res.status, body: (text ? JSON.parse(text) : {}) as T };
 }
 
+async function copyVaultFixture(realVaultRoot: string, tmpVault: string): Promise<void> {
+  await fs.mkdir(path.join(tmpVault, '.obsidian'), { recursive: true });
+  await fs.mkdir(path.join(tmpVault, '.ops'), { recursive: true });
+  await fs.cp(path.join(realVaultRoot, '.ops', 'bin'), path.join(tmpVault, '.ops', 'bin'), {
+    recursive: true,
+  });
+  await fs.cp(path.join(realVaultRoot, '.ops', 'config.yaml'), path.join(tmpVault, '.ops', 'config.yaml'));
+  await fs.cp(path.join(realVaultRoot, '.ops', 'srs'), path.join(tmpVault, '.ops', 'srs'), {
+    recursive: true,
+  });
+  await fs.cp(path.join(realVaultRoot, 'Courses'), path.join(tmpVault, 'Courses'), {
+    recursive: true,
+  });
+}
+
 test('validateVaultRoot rejects invalid directories and accepts a valid Vault root', async () => {
   const emptyDir = await mkTmpDir('vs-invalid-');
   try {
@@ -51,19 +66,7 @@ test('Standalone Vault Studio boots on open-board, serves Vault APIs, preserves 
   const dataDir = await mkTmpDir('vs-data-');
 
   try {
-    // Create an isolated lightweight copy of the real Vault (.obsidian, .ops/bin, .ops/config.yaml, .ops/srs, and 30-Investing)
-    await fs.mkdir(path.join(tmpVault, '.obsidian'), { recursive: true });
-    await fs.mkdir(path.join(tmpVault, '.ops'), { recursive: true });
-    await fs.cp(path.join(realVaultRoot, '.ops', 'bin'), path.join(tmpVault, '.ops', 'bin'), {
-      recursive: true,
-    });
-    await fs.cp(path.join(realVaultRoot, '.ops', 'config.yaml'), path.join(tmpVault, '.ops', 'config.yaml'));
-    await fs.cp(path.join(realVaultRoot, '.ops', 'srs'), path.join(tmpVault, '.ops', 'srs'), {
-      recursive: true,
-    });
-    await fs.cp(path.join(realVaultRoot, '30-Investing'), path.join(tmpVault, '30-Investing'), {
-      recursive: true,
-    });
+    await copyVaultFixture(realVaultRoot, tmpVault);
 
     const handle = await startVaultStudioServer({
       vaultRoot: tmpVault,
@@ -341,21 +344,9 @@ test('getRoadmapGraph recomputes live reviewDue across stale state.json and miss
   const dataDir = await mkTmpDir('vs-stale-data-');
 
   try {
-    await fs.mkdir(path.join(tmpVault, '.obsidian'), { recursive: true });
-    await fs.mkdir(path.join(tmpVault, '.ops'), { recursive: true });
-    await fs.cp(path.join(realVaultRoot, '.ops', 'bin'), path.join(tmpVault, '.ops', 'bin'), {
-      recursive: true,
-    });
-    await fs.cp(path.join(realVaultRoot, '.ops', 'config.yaml'), path.join(tmpVault, '.ops', 'config.yaml'));
-    await fs.cp(path.join(realVaultRoot, '.ops', 'srs'), path.join(tmpVault, '.ops', 'srs'), {
-      recursive: true,
-    });
-    await fs.cp(path.join(realVaultRoot, '30-Investing'), path.join(tmpVault, '30-Investing'), {
-      recursive: true,
-    });
+    await copyVaultFixture(realVaultRoot, tmpVault);
 
-    // Force an intentionally stale state.json (as_of: 2026-12-28, review_due_total: 0)
-    const statePath = path.join(tmpVault, '30-Investing', '从零入门交易', '.roadmap', 'state.json');
+    const statePath = path.join(tmpVault, 'Courses', '从零入门交易', '.roadmap', 'state.json');
     const stateObj = JSON.parse(await fs.readFile(statePath, 'utf-8')) as {
       metrics: { as_of: string; review_due_total: number };
       stages: Array<{ review_due: number }>;
@@ -422,18 +413,7 @@ test('writeNodeNoteNonDestructive preserves existing Obsidian annotations in app
   const tmpVault = await mkTmpDir('vs-archive-append-');
 
   try {
-    await fs.mkdir(path.join(tmpVault, '.obsidian'), { recursive: true });
-    await fs.mkdir(path.join(tmpVault, '.ops'), { recursive: true });
-    await fs.cp(path.join(realVaultRoot, '.ops', 'bin'), path.join(tmpVault, '.ops', 'bin'), {
-      recursive: true,
-    });
-    await fs.cp(path.join(realVaultRoot, '.ops', 'config.yaml'), path.join(tmpVault, '.ops', 'config.yaml'));
-    await fs.cp(path.join(realVaultRoot, '.ops', 'srs'), path.join(tmpVault, '.ops', 'srs'), {
-      recursive: true,
-    });
-    await fs.cp(path.join(realVaultRoot, '30-Investing'), path.join(tmpVault, '30-Investing'), {
-      recursive: true,
-    });
+    await copyVaultFixture(realVaultRoot, tmpVault);
 
     const vault = new VaultService(tmpVault);
     const topicDir = await vault.getTopicDir('trading-fundamentals');
@@ -471,6 +451,229 @@ test('writeNodeNoteNonDestructive preserves existing Obsidian annotations in app
     await vault.setNodeSessionId(topicDir, 'what-is-trading', 'sess-hermes-1', 'hermes');
     const entry = await vault.getNodeSessionEntry(topicDir, 'what-is-trading');
     assert.deepEqual(entry, { sessionId: 'sess-hermes-1', agentId: 'hermes' });
+  } finally {
+    await fs.rm(tmpVault, { recursive: true, force: true });
+  }
+});
+
+test('Notes API aggregates folders, serves local Notes/ assets safely, and toggles SRS lifecycle via vaultctl', async () => {
+  const realVaultRoot = path.resolve(process.cwd(), '../..');
+  const tmpVault = await mkTmpDir('vs-notes-api-');
+  const dataDir = await mkTmpDir('vs-notes-data-');
+
+  try {
+    await copyVaultFixture(realVaultRoot, tmpVault);
+    const investingNote = path.join(tmpVault, 'Notes', 'Investing', 'kelly-criterion.md');
+    const algoNote = path.join(tmpVault, 'Notes', '算法刷题', 'LC-146-LRU缓存.md');
+    const rootNote = path.join(tmpVault, 'Notes', 'quick-memo.md');
+    const algoImg = path.join(tmpVault, 'Notes', '算法刷题', 'assets', 'lru-diagram.png');
+    await fs.mkdir(path.dirname(investingNote), { recursive: true });
+    await fs.mkdir(path.dirname(algoImg), { recursive: true });
+    await fs.writeFile(
+      investingNote,
+      '---\ntags:\n- risk\n- sizing\n---\n\n# 凯利公式与仓位上限\n\n半凯利在估计误差下更稳健。\n',
+      'utf-8',
+    );
+    await fs.writeFile(
+      algoNote,
+      '---\ntags:\n- leetcode\n- hash-table\n---\n\n# LC-146 LRU 缓存\n\n![LRU 结构](./assets/lru-diagram.png)\n',
+      'utf-8',
+    );
+    await fs.writeFile(rootNote, '# 临时灵感\n\n根目录未分类笔记。\n', 'utf-8');
+    // Minimal valid 1x1 transparent PNG
+    const tinyPng = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+      'base64',
+    );
+    await fs.writeFile(algoImg, tinyPng);
+
+    const handle = await startVaultStudioServer({
+      vaultRoot: tmpVault,
+      dataDir,
+      host: '127.0.0.1',
+      port: 0,
+    });
+    const base = `http://127.0.0.1:${handle.port}`;
+
+    try {
+      const home = await fetchJson<{
+        notesSummary: {
+          totalNotes: number;
+          srsActiveCount: number;
+          folders: Array<{ folder: string; label: string; noteCount: number; latestNoteTitle: string }>;
+        };
+      }>(`${base}/api/vault/home`);
+      assert.equal(home.status, 200);
+      assert.equal(home.body.notesSummary.totalNotes, 3);
+      assert.equal(home.body.notesSummary.srsActiveCount, 0);
+      assert.deepEqual(
+        home.body.notesSummary.folders.map((f) => f.label),
+        ['算法刷题', 'Investing', '未分类'],
+      );
+      assert.equal(home.body.notesSummary.folders[0]?.noteCount, 1);
+
+      const list = await fetchJson<{
+        totalNotes: number;
+        folders: Array<{ folder: string; label: string; noteCount: number }>;
+        notes: Array<{ path: string; title: string; folder: string; tags: string[]; srsStatus: string }>;
+      }>(`${base}/api/vault/notes`);
+      assert.equal(list.status, 200);
+      assert.equal(list.body.totalNotes, 3);
+      assert.deepEqual(
+        list.body.folders.map((f) => f.folder),
+        ['算法刷题', 'Investing', ''],
+      );
+      const kelly = list.body.notes.find((n) => n.path === 'Notes/Investing/kelly-criterion.md');
+      assert.equal(kelly?.title, '凯利公式与仓位上限');
+      assert.equal(kelly?.srsStatus, 'none');
+
+      const content = await fetchJson<{ markdown: string }>(
+        `${base}/api/vault/notes/content?path=${encodeURIComponent('Notes/Investing/kelly-criterion.md')}`,
+      );
+      assert.equal(content.status, 200);
+      assert.match(content.body.markdown, /半凯利在估计误差下更稳健/);
+
+      const traversal = await fetchJson(`${base}/api/vault/notes/content?path=${encodeURIComponent('../AGENTS.md')}`);
+      assert.equal(traversal.status, 400);
+
+      // Local Notes/ asset serving: note-folder + stripped `assets/` lookup & shortest-path fallback
+      const folderAssetRes = await fetch(
+        `${base}/api/vault/notes/assets/${encodeURIComponent('算法刷题')}/lru-diagram.png`,
+      );
+      assert.equal(folderAssetRes.status, 200);
+      assert.equal(folderAssetRes.headers.get('content-type'), 'image/png');
+      assert.equal(folderAssetRes.headers.get('x-content-type-options'), 'nosniff');
+      assert.deepEqual(Buffer.from(await folderAssetRes.arrayBuffer()), tinyPng);
+
+      const shortestAssetRes = await fetch(`${base}/api/vault/notes/assets/lru-diagram.png`);
+      assert.equal(shortestAssetRes.status, 200);
+      assert.deepEqual(Buffer.from(await shortestAssetRes.arrayBuffer()), tinyPng);
+
+      const assetEscapeRes = await fetch(`${base}/api/vault/notes/assets/%2e%2e%2fAGENTS.md`);
+      assert.equal(assetEscapeRes.status, 400);
+
+      const dotAssetRes = await fetch(`${base}/api/vault/notes/assets/.gitkeep`);
+      assert.equal(dotAssetRes.status, 400);
+
+      const added = await fetchJson<{ ok: boolean; note: { srsStatus: string; prompts: string[] } }>(
+        `${base}/api/vault/notes/srs`,
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            path: 'Notes/Investing/kelly-criterion.md',
+            action: 'add',
+            prompts: ['为什么实盘通常用半凯利而非满凯利？'],
+          }),
+        },
+      );
+      assert.equal(added.status, 200);
+      assert.equal(added.body.note.srsStatus, 'active');
+      assert.deepEqual(added.body.note.prompts, ['为什么实盘通常用半凯利而非满凯利？']);
+
+      const paused = await fetchJson<{ note: { srsStatus: string } }>(`${base}/api/vault/notes/srs`, {
+        method: 'POST',
+        body: JSON.stringify({ path: 'Notes/Investing/kelly-criterion.md', action: 'pause' }),
+      });
+      assert.equal(paused.status, 200);
+      assert.equal(paused.body.note.srsStatus, 'paused');
+
+      const resumed = await fetchJson<{ note: { srsStatus: string } }>(`${base}/api/vault/notes/srs`, {
+        method: 'POST',
+        body: JSON.stringify({ path: 'Notes/Investing/kelly-criterion.md', action: 'resume' }),
+      });
+      assert.equal(resumed.status, 200);
+      assert.equal(resumed.body.note.srsStatus, 'active');
+
+      const removed = await fetchJson<{ note: { srsStatus: string } }>(`${base}/api/vault/notes/srs`, {
+        method: 'POST',
+        body: JSON.stringify({ path: 'Notes/Investing/kelly-criterion.md', action: 'remove' }),
+      });
+      assert.equal(removed.status, 200);
+      assert.equal(removed.body.note.srsStatus, 'none');
+    } finally {
+      await handle.close();
+    }
+  } finally {
+    await fs.rm(tmpVault, { recursive: true, force: true });
+    await fs.rm(dataDir, { recursive: true, force: true });
+  }
+});
+
+test('SRS srs_id preserves Ebbinghaus stability and review history across Obsidian note moves and renames', async () => {
+  const realVaultRoot = path.resolve(process.cwd(), '../..');
+  const tmpVault = await mkTmpDir('vs-srs-move-');
+
+  try {
+    await copyVaultFixture(realVaultRoot, tmpVault);
+    const oldRel = 'Notes/算法刷题/LC-146.md';
+    const newRel = 'Notes/算法刷题/缓存与设计/LC-146-LRU缓存.md';
+    const oldAbs = path.join(tmpVault, oldRel);
+    const newAbs = path.join(tmpVault, newRel);
+    await fs.mkdir(path.dirname(oldAbs), { recursive: true });
+    await fs.writeFile(
+      oldAbs,
+      '---\ntags:\n- leetcode\n---\n\n# LC-146 LRU 缓存\n\n哈希表 + 双向链表实现 O(1) get/put。\n',
+      'utf-8',
+    );
+
+    const vault = new VaultService(tmpVault);
+    await vault.runVaultctl([
+      'srs',
+      'add',
+      oldRel,
+      '--prompt',
+      '为什么需要双向链表而不是单向链表？',
+      '--priority',
+      '3',
+      '--date',
+      '2027-01-01',
+    ]);
+    await vault.runVaultctl([
+      'srs',
+      'review',
+      oldRel,
+      '--quality',
+      'solid',
+      '--note',
+      '流畅写出双向链表删除节点逻辑',
+      '--date',
+      '2027-01-03',
+    ]);
+
+    const enrolledContent = await fs.readFile(oldAbs, 'utf-8');
+    const idMatch = enrolledContent.match(/^srs_id:\s*(srs_[a-f0-9]+)$/m);
+    assert.ok(idMatch, `Expected srs_id in frontmatter, got:\n${enrolledContent}`);
+    const srsId = idMatch[1];
+
+    // Simulate dragging & renaming the note inside Obsidian
+    await fs.mkdir(path.dirname(newAbs), { recursive: true });
+    await fs.rename(oldAbs, newAbs);
+
+    // Even before `vaultctl build`, WebUI listNotes preserves live SRS state via srs_id
+    const preBuildList = await vault.listNotes('2027-01-03');
+    const movedPreview = preBuildList.notes.find((n) => n.path === newRel);
+    assert.equal(movedPreview?.srsStatus, 'active');
+    assert.equal(movedPreview?.stabilityDays, 26.4);
+    assert.equal(movedPreview?.reviewCount, 1);
+    assert.deepEqual(movedPreview?.prompts, ['为什么需要双向链表而不是单向链表？']);
+
+    // `vaultctl build` reconciles items.yaml cleanly without losing history
+    const buildOut = await vault.runVaultctl(['build', '--no-png', '--no-canvas', '--date', '2027-01-03']);
+    assert.match(buildOut.stdout, /Migrated moved SRS note\(s\) via srs_id/);
+
+    const itemsYaml = await fs.readFile(path.join(tmpVault, '.ops', 'srs', 'items.yaml'), 'utf-8');
+    assert.ok(!itemsYaml.includes(oldRel), 'Old path key removed from items.yaml');
+    assert.ok(itemsYaml.includes(newRel), 'New path key present in items.yaml');
+    assert.ok(itemsYaml.includes(`srs_id: ${srsId}`), 'Original srs_id preserved');
+    assert.ok(itemsYaml.includes('stability_days: 26.4'), 'Stability preserved across rename');
+    assert.ok(itemsYaml.includes('review_count: 1'), 'Review count preserved across rename');
+
+    const eventsLog = await fs.readFile(path.join(tmpVault, '.ops', 'srs', 'events.jsonl'), 'utf-8');
+    assert.match(eventsLog, /"type": "move"/);
+    assert.ok(eventsLog.includes(srsId));
+
+    const finalContent = await fs.readFile(newAbs, 'utf-8');
+    assert.ok(finalContent.includes('哈希表 + 双向链表实现 O(1) get/put。'), 'Note body untouched');
   } finally {
     await fs.rm(tmpVault, { recursive: true, force: true });
   }

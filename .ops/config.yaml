@@ -30,4 +30,4 @@ srs:
 # 已注册的系统学习路线图（也可通过扫描 **/.roadmap/roadmap.yaml 自动发现）
 roadmaps:
   trading-fundamentals:
-    path: 30-Investing/从零入门交易
+    path: Courses/从零入门交易

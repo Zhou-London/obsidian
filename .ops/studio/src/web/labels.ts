@@ -1,4 +1,4 @@
-import type { NodeDerivedState, ReviewQuality } from "../shared/types";
+import type { NodeDerivedState, NoteSrsStatus, ReviewQuality } from "../shared/types";
 
 export function getNodeStateLabel(state: NodeDerivedState): string {
   switch (state) {
@@ -46,6 +46,34 @@ export function getReviewQualityLabel(quality: ReviewQuality): string {
       return "模糊";
     case "forgotten":
       return "忘了";
+  }
+}
+
+export function getNoteSrsStatusLabel(status: NoteSrsStatus): string {
+  switch (status) {
+    case "due":
+      return "待复习";
+    case "active":
+      return "记忆中";
+    case "paused":
+      return "已暂停";
+    case "none":
+      return "未纳管";
+  }
+}
+
+export function getNoteSrsStatusChipColor(
+  status: NoteSrsStatus,
+): "default" | "accent" | "success" | "warning" | "danger" {
+  switch (status) {
+    case "due":
+      return "accent";
+    case "active":
+      return "success";
+    case "paused":
+      return "warning";
+    case "none":
+      return "default";
   }
 }
 

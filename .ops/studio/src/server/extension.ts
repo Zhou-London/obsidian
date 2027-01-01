@@ -25,6 +25,7 @@ import type {
   ArchiveConfirmRequest,
   ArchiveProposal,
   NodeWorkspaceResponse,
+  NoteSrsMutationRequest,
   NoteWidget,
   OverrideRequest,
   QuizQuestion,
@@ -133,6 +134,29 @@ function safeDecode(segment: string): string {
   } catch {
     throw new PluginHttpError(400, 'Malformed URI component');
   }
+}
+
+async function sendAssetFile(ctx: ExtensionRouteContext, absPath: string): Promise<void> {
+  let data: Buffer;
+  try {
+    const st = await fs.stat(absPath);
+    if (!st.isFile()) {
+      throw new PluginHttpError(404, 'Asset not found');
+    }
+    data = await fs.readFile(absPath);
+  } catch (err) {
+    if (err instanceof PluginHttpError) throw err;
+    throw new PluginHttpError(404, 'Asset not found');
+  }
+  const ext = path.extname(absPath).toLowerCase();
+  const contentType = ASSET_MIME_TYPES[ext] ?? 'application/octet-stream';
+  ctx.res.writeHead(200, {
+    'Content-Type': contentType,
+    'Content-Length': data.length,
+    'X-Content-Type-Options': 'nosniff',
+    'Cache-Control': 'public, max-age=3600',
+  });
+  ctx.res.end(data);
 }
 
 function stripDataUrlPrefix(raw: string): { mimeType?: string; base64: string } {
@@ -806,6 +830,36 @@ export function createVaultStudyExtension(
           return true;
         }
 
+        if (subPath === '/notes' && method === 'GET') {
+          const asOf = url.searchParams.get('date') ?? undefined;
+          const list = await vault.listNotes(asOf);
+          ctx.sendJson(200, list);
+          return true;
+        }
+
+        if (subPath === '/notes/content' && method === 'GET') {
+          const notePath = url.searchParams.get('path') ?? '';
+          const asOf = url.searchParams.get('date') ?? undefined;
+          const detail = await vault.getNoteContent(notePath, asOf);
+          ctx.sendJson(200, detail);
+          return true;
+        }
+
+        if (subPath === '/notes/srs' && method === 'POST') {
+          const body = await ctx.readJsonBody<NoteSrsMutationRequest>();
+          const result = await vault.mutateNoteSrs(body);
+          ctx.sendJson(200, result);
+          return true;
+        }
+
+        const noteAssetMatch = subPath.match(/^\/notes\/assets\/(.+)$/);
+        if (noteAssetMatch && method === 'GET') {
+          const assetRel = safeDecode(noteAssetMatch[1]);
+          const absPath = await vault.resolveNoteAsset(assetRel);
+          await sendAssetFile(ctx, absPath);
+          return true;
+        }
+
         if (subPath === '/review-pool' && method === 'GET') {
           const asOf = url.searchParams.get('date') ?? undefined;
           const pool = await vault.getReviewPool(asOf);
@@ -874,26 +928,7 @@ export function createVaultStudyExtension(
           const slug = safeDecode(assetMatch[1]);
           const assetRel = safeDecode(assetMatch[2]);
           const absPath = await vault.resolveTopicAsset(slug, assetRel);
-          let data: Buffer;
-          try {
-            const st = await fs.stat(absPath);
-            if (!st.isFile()) {
-              throw new PluginHttpError(404, 'Asset not found');
-            }
-            data = await fs.readFile(absPath);
-          } catch (err) {
-            if (err instanceof PluginHttpError) throw err;
-            throw new PluginHttpError(404, 'Asset not found');
-          }
-          const ext = path.extname(absPath).toLowerCase();
-          const contentType = ASSET_MIME_TYPES[ext] ?? 'application/octet-stream';
-          ctx.res.writeHead(200, {
-            'Content-Type': contentType,
-            'Content-Length': data.length,
-            'X-Content-Type-Options': 'nosniff',
-            'Cache-Control': 'public, max-age=3600',
-          });
-          ctx.res.end(data);
+          await sendAssetFile(ctx, absPath);
           return true;
         }
 

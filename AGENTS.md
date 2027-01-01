@@ -27,8 +27,9 @@
 ├── AGENTS.md                  # 本协议（全库 Agent 统一入口）
 ├── CLAUDE.md                  # Claude Code 入口（指向 AGENTS.md）
 ├── README.md                  # [可选] 个人目录约定与使用说明
-├── 00-Dashboard.md            # [自动生成] 全库首页：今日全局待复习 + 学习路线图 + 独立 SRS 卡片 + Inbox
-├── <用户自定义笔记目录>/        # 完全自由组织（按领域 / PARA / 课程 / 项目等，随时可增删改名）
+├── 00-Dashboard.md            # [自动生成] 全库首页：今日全局待复习 + Courses 路线图 + Notes 独立 SRS 卡片
+├── Courses/                   # 课程：按 DAG 路线图系统学习的主题（每个主题一个子目录）
+├── Notes/                     # 笔记：已有知识沉淀、实战复盘与参考资料（按需浅层分主题）
 └── .ops/                      # [隐藏目录] Obsidian 不可见，Git 轻量版本控制
     ├── config.yaml            # 全局配置（可选 inbox_dir / exclude_dirs、每日上限、艾宾浩斯参数、已注册路线图）
     ├── srs/
@@ -43,7 +44,9 @@
     └── studio/                # [可选] 独立 Vault Studio 学习工作台（基于 github:Zhou-London/open-board 组合构建，共用 vaultctl.py 为唯一状态写入入口，详见 .ops/studio/README.md）
 ```
 
-- **动态目录发现**：Agent 在新建笔记、归类内容或为新学习主题选址前，必须先**查看当前仓库根目录结构并参考 `README.md`（如有）**，遵循用户当前的分类方式；不要假设固定的文件夹名称。
+- **顶层双目录约定（`Courses/` vs `Notes/`）**：
+  - `Courses/` 存放所有通过 `vaultctl learn` 管理的系统学习路线图（如 `Courses/<主题>/`）；新建学习路线图默认放入 `Courses/` 下。学完的课程笔记保留在 `Courses/<主题>/notes/` 中不搬迁，以保持 DAG 导航与 SRS 状态完整。
+  - `Notes/` 存放用户已有的知识积累、实战复盘、概念卡片与参考资料；内部按需浅层建主题子目录（避免预先建空目录），可通过 `[[双链]]` 关联 `Courses/` 中的课程笔记；需长期记忆的笔记标记 `srs: true` 或通过 `vaultctl srs add` 纳入全局遗忘曲线。
 - **可选路径配置**：收件箱目录（`paths.inbox_dir`）与 SRS 扫描排除目录（`paths.exclude_dirs`）统一在 `.ops/config.yaml` 中配置；如果用户改名或不需要 Inbox，直接调整该配置即可。
 
 ---
@@ -71,7 +74,7 @@
 
 ## 服务二：系统学习路线图（Learn）
 
-每个学习主题可在 Vault 内自由选址（新建独立目录或并入任意现有分类目录），目录内部结构统一为：
+每个学习主题默认放在 `Courses/<主题>/` 下，目录内部结构统一为：
 
 ```text
 <主题目录>/

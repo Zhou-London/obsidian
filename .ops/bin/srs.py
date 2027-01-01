@@ -5,6 +5,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 import os
+import uuid
 from collections import defaultdict
 from pathlib import Path
 from typing import Any
@@ -73,6 +74,59 @@ def _normalize_note_rel(raw_path: str) -> tuple[Path, str]:
     return target, rel
 
 
+def _generate_srs_id(existing_ids: set[str] | None = None) -> str:
+    while True:
+        candidate = f"srs_{uuid.uuid4().hex[:8]}"
+        if not existing_ids or candidate not in existing_ids:
+            return candidate
+
+
+def _extract_srs_id(fm: dict[str, Any]) -> str | None:
+    raw = fm.get("srs_id")
+    if isinstance(raw, str) and raw.strip():
+        return raw.strip()
+    return None
+
+
+def _all_store_srs_ids(items: dict[str, dict[str, Any]]) -> set[str]:
+    return {
+        str(item["srs_id"]).strip()
+        for item in items.values()
+        if isinstance(item.get("srs_id"), str) and item["srs_id"].strip()
+    }
+
+
+def _reconcile_moved_item_for_path(store: dict[str, Any], rel: str) -> bool:
+    """If rel is not yet keyed in store['items'], migrate a missing item sharing its frontmatter srs_id."""
+    items = store["items"]
+    if rel in items:
+        return False
+    npath = VAULT_ROOT / rel
+    if not npath.is_file():
+        return False
+    fm, body = parse_frontmatter(npath.read_text(encoding="utf-8"))
+    note_srs_id = _extract_srs_id(fm)
+    if not note_srs_id:
+        return False
+    for old_rel, old_item in list(items.items()):
+        if old_item.get("srs_id") == note_srs_id and not (VAULT_ROOT / old_rel).is_file():
+            migrated = items.pop(old_rel)
+            migrated["title"] = extract_note_title(npath, fm, body)
+            items[rel] = migrated
+            append_srs_event(
+                {
+                    "type": "move",
+                    "source": "note",
+                    "srs_id": note_srs_id,
+                    "from": old_rel,
+                    "target": rel,
+                    "via": "srs_id_reconcile",
+                }
+            )
+            return True
+    return False
+
+
 def sync_standalone_note_frontmatter(rel_path: str, item: dict[str, Any], as_of: dt.date) -> bool:
     """Non-destructively update SRS frontmatter on a standalone vault note without touching body."""
     npath = VAULT_ROOT / rel_path
@@ -81,6 +135,13 @@ def sync_standalone_note_frontmatter(rel_path: str, item: dict[str, Any], as_of:
 
     raw = npath.read_text(encoding="utf-8")
     fm, body = parse_frontmatter(raw)
+
+    srs_id = item.get("srs_id")
+    if not isinstance(srs_id, str) or not srs_id.strip():
+        srs_id = _extract_srs_id(fm) or _generate_srs_id()
+        item["srs_id"] = srs_id
+    else:
+        srs_id = srs_id.strip()
 
     paused = bool(item.get("paused", False))
     next_rev = item.get("next_review_at")
@@ -93,6 +154,7 @@ def sync_standalone_note_frontmatter(rel_path: str, item: dict[str, Any], as_of:
 
     managed: dict[str, Any] = {
         "srs": not paused,
+        "srs_id": srs_id,
         "srs_status": srs_status,
         "srs_priority": int(item.get("priority", 2)),
         "stability_days": item.get("stability_days"),
@@ -120,11 +182,18 @@ def scan_vault_opt_in(
     roadmap_note_rels: set[str],
     roadmap_dirs: set[Path],
 ) -> dict[str, list[dict[str, Any]]]:
-    """Read-only scan for standalone notes opted-in via frontmatter `srs: true` or `#srs/enroll`."""
+    """Read-only scan for moved SRS notes and standalone notes opted-in via frontmatter."""
     store = load_srs_store()
     items = store["items"]
     excluded_top_dirs = get_paths_cfg()["exclude_dirs"]
 
+    missing_by_srs_id: dict[str, tuple[str, dict[str, Any]]] = {}
+    for old_rel, item in items.items():
+        sid = item.get("srs_id")
+        if isinstance(sid, str) and sid.strip() and not (VAULT_ROOT / old_rel).is_file():
+            missing_by_srs_id[sid.strip()] = (old_rel, item)
+
+    moved_notes: list[dict[str, Any]] = []
     new_opt_in: list[dict[str, Any]] = []
     pause_requests: list[dict[str, Any]] = []
     resume_requests: list[dict[str, Any]] = []
@@ -167,7 +236,25 @@ def scan_vault_opt_in(
             wants_enroll = srs_flag is True or "srs/enroll" in tags
 
             if rel not in items:
-                if wants_enroll:
+                note_srs_id = _extract_srs_id(fm)
+                if note_srs_id and note_srs_id in missing_by_srs_id:
+                    old_rel, old_item = missing_by_srs_id.pop(note_srs_id)
+                    title = extract_note_title(fpath, fm, body)
+                    moved_notes.append(
+                        {
+                            "old_path": old_rel,
+                            "new_path": rel,
+                            "srs_id": note_srs_id,
+                            "title": title,
+                        }
+                    )
+                    if not old_item.get("paused", False) and (
+                        srs_flag is False or fm.get("srs_status") == "paused"
+                    ):
+                        pause_requests.append({"path": rel, "title": title})
+                    elif old_item.get("paused", False) and srs_flag is True and fm.get("srs_status") != "paused":
+                        resume_requests.append({"path": rel, "title": title})
+                elif wants_enroll:
                     prompts = fm.get("srs_prompts") or []
                     if isinstance(prompts, str):
                         prompts = [prompts]
@@ -187,6 +274,7 @@ def scan_vault_opt_in(
                     resume_requests.append({"path": rel, "title": item.get("title", fpath.stem)})
 
     return {
+        "moved_notes": moved_notes,
         "new_opt_in": new_opt_in,
         "pause_requests": pause_requests,
         "resume_requests": resume_requests,
@@ -198,20 +286,44 @@ def apply_opt_in_reconcile(
     roadmap_note_rels: set[str],
     roadmap_dirs: set[Path],
 ) -> dict[str, list[str]]:
-    """Apply discovered mobile/Obsidian frontmatter opt-in/pause/resume changes into items.yaml."""
+    """Apply discovered move/opt-in/pause/resume changes into items.yaml."""
     scan = scan_vault_opt_in(roadmap_note_rels, roadmap_dirs)
     cfg = get_srs_cfg()
     store = load_srs_store()
     items = store["items"]
+    used_ids = _all_store_srs_ids(items)
+    moved: list[str] = []
     enrolled: list[str] = []
     paused: list[str] = []
     resumed: list[str] = []
+
+    for mv in scan["moved_notes"]:
+        old_rel = mv["old_path"]
+        new_rel = mv["new_path"]
+        if old_rel in items and new_rel not in items:
+            migrated = items.pop(old_rel)
+            migrated["title"] = mv["title"]
+            items[new_rel] = migrated
+            moved.append(f"{old_rel} -> {new_rel}")
+            append_srs_event(
+                {
+                    "type": "move",
+                    "source": "note",
+                    "srs_id": mv["srs_id"],
+                    "from": old_rel,
+                    "target": new_rel,
+                    "via": "srs_id_reconcile",
+                }
+            )
 
     for cand in scan["new_opt_in"]:
         rel = cand["path"]
         s0 = float(cfg["default_note_stability"])
         dt_days = interval_from_stability(s0, cfg["target_retention"])
+        srs_id = _generate_srs_id(used_ids)
+        used_ids.add(srs_id)
         items[rel] = {
+            "srs_id": srs_id,
             "title": cand["title"],
             "priority": max(1, min(3, int(cand["priority"]))),
             "prompts": cand["prompts"],
@@ -227,6 +339,7 @@ def apply_opt_in_reconcile(
             {
                 "type": "enroll",
                 "source": "note",
+                "srs_id": srs_id,
                 "target": rel,
                 "via": "frontmatter_scan",
                 "stability_days": s0,
@@ -248,10 +361,10 @@ def apply_opt_in_reconcile(
             resumed.append(rel)
             append_srs_event({"type": "resume", "source": "note", "target": rel, "via": "frontmatter_scan"})
 
-    if enrolled or paused or resumed:
+    if moved or enrolled or paused or resumed:
         save_srs_store(store)
 
-    return {"enrolled": enrolled, "paused": paused, "resumed": resumed}
+    return {"moved": moved, "enrolled": enrolled, "paused": paused, "resumed": resumed}
 
 
 def enroll_note(
@@ -272,12 +385,16 @@ def enroll_note(
 
     cfg = get_srs_cfg()
     store = load_srs_store()
+    _reconcile_moved_item_for_path(store, rel)
+    used_ids = _all_store_srs_ids(store["items"])
     raw = target.read_text(encoding="utf-8")
     fm, body = parse_frontmatter(raw)
     title = extract_note_title(target, fm, body)
 
     existing = store["items"].get(rel)
     if existing:
+        if not isinstance(existing.get("srs_id"), str) or not existing["srs_id"].strip():
+            existing["srs_id"] = _generate_srs_id(used_ids)
         if prompts:
             existing["prompts"] = prompts
         if priority is not None:
@@ -294,7 +411,9 @@ def enroll_note(
     else:
         s0 = round(float(stability if stability is not None else cfg["default_note_stability"]), 2)
         dt_days = interval_from_stability(s0, cfg["target_retention"])
+        srs_id = _generate_srs_id(used_ids)
         item = {
+            "srs_id": srs_id,
             "title": title,
             "priority": max(1, min(3, int(priority))),
             "prompts": prompts or [],
@@ -314,6 +433,7 @@ def enroll_note(
         {
             "type": ev_type,
             "source": "note",
+            "srs_id": item["srs_id"],
             "target": rel,
             "stability_days": item["stability_days"],
             "next_review_at": item["next_review_at"],
@@ -326,6 +446,7 @@ def enroll_note(
 def set_note_paused(raw_path: str, paused: bool, as_of: dt.date) -> dict[str, Any]:
     _, rel = _normalize_note_rel(raw_path)
     store = load_srs_store()
+    _reconcile_moved_item_for_path(store, rel)
     if rel not in store["items"]:
         raise KeyError(f"Note not enrolled in SRS: {rel}")
     item = store["items"][rel]
@@ -339,6 +460,7 @@ def set_note_paused(raw_path: str, paused: bool, as_of: dt.date) -> dict[str, An
 def remove_note(raw_path: str) -> str:
     _, rel = _normalize_note_rel(raw_path)
     store = load_srs_store()
+    _reconcile_moved_item_for_path(store, rel)
     if rel not in store["items"]:
         raise KeyError(f"Note not enrolled in SRS: {rel}")
     del store["items"][rel]
@@ -352,6 +474,7 @@ def remove_note(raw_path: str) -> str:
         if fm:
             fm["srs"] = False
             fm["srs_status"] = "removed"
+            fm.pop("srs_id", None)
             npath.write_text(format_frontmatter(fm) + body, encoding="utf-8")
     return rel
 
@@ -359,6 +482,7 @@ def remove_note(raw_path: str) -> str:
 def review_standalone_note(rel: str, quality: str, as_of: dt.date, note: str = "") -> dict[str, Any]:
     cfg = get_srs_cfg()
     store = load_srs_store()
+    _reconcile_moved_item_for_path(store, rel)
     if rel not in store["items"]:
         raise KeyError(f"Note not enrolled in SRS: {rel}")
     item = store["items"][rel]

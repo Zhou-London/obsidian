@@ -8,8 +8,9 @@ import {
   EmptyState,
   ProgressBar,
   Skeleton,
+  Surface,
 } from "@heroui/react";
-import { ArrowRight, RefreshCw } from "lucide-react";
+import { ArrowRight, BookOpen, FileText, Folder, RefreshCw } from "lucide-react";
 import type { HomeSummaryResponse } from "../../shared/types";
 import { AppShell } from "open-board/web";
 import { vaultApi } from "../api";
@@ -119,13 +120,31 @@ export function VaultHomePage() {
             </Card>
           </section>
 
-          <section aria-label="学习主题" className="flex flex-col gap-4">
+          <section aria-label="课程 Courses" className="flex flex-col gap-4">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <BookOpen className="size-4 text-muted shrink-0" aria-hidden="true" />
+                <h2 className="text-base md:text-lg font-semibold m-0 text-foreground">
+                  课程
+                </h2>
+                <span className="font-mono text-xs text-muted">Courses</span>
+                <Chip size="sm" variant="soft" color="default">
+                  <Chip.Label className="font-mono tabular-nums">
+                    {data.roadmaps.length}
+                  </Chip.Label>
+                </Chip>
+              </div>
+            </div>
+
             {data.roadmaps.length === 0 ? (
               <Card variant="default" className="p-8">
                 <Card.Content>
                   <EmptyState className="flex flex-col items-center gap-4 text-center">
                     <p className="text-base font-medium text-foreground m-0">
-                      当前没有进行中的学习主题
+                      当前没有进行中的课程路线图
+                    </p>
+                    <p className="text-xs text-muted m-0">
+                      在聊天窗口让 Agent 初始化新路线图，课程会自动出现在 Courses/ 下。
                     </p>
                     <Button variant="secondary" onPress={() => void loadHome()}>
                       刷新列表
@@ -199,6 +218,119 @@ export function VaultHomePage() {
                           </div>
                         </Card.Content>
                       </Card>
+                    </Link>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+
+          <section aria-label="笔记 Notes" className="flex flex-col gap-4">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div className="flex items-center gap-2 min-w-0">
+                <FileText className="size-4 text-muted shrink-0" aria-hidden="true" />
+                <h2 className="text-base md:text-lg font-semibold m-0 text-foreground">
+                  笔记
+                </h2>
+                <span className="font-mono text-xs text-muted">Notes</span>
+                <Chip size="sm" variant="soft" color="default">
+                  <Chip.Label className="font-mono tabular-nums">
+                    {data.notesSummary.totalNotes}
+                  </Chip.Label>
+                </Chip>
+                {data.notesSummary.srsActiveCount > 0 ? (
+                  <Chip size="sm" variant="soft" color="success">
+                    <Chip.Label className="font-mono tabular-nums">
+                      遗忘池 {data.notesSummary.srsActiveCount}
+                    </Chip.Label>
+                  </Chip>
+                ) : null}
+              </div>
+
+              <Button
+                size="sm"
+                variant="secondary"
+                onPress={() => navigate("/notes")}
+              >
+                <span>全部笔记</span>
+                <ArrowRight className="size-3.5" aria-hidden="true" />
+              </Button>
+            </div>
+
+            {data.notesSummary.folders.length === 0 ? (
+              <Card variant="default" className="p-6">
+                <Card.Content>
+                  <EmptyState className="flex flex-col items-center gap-2 text-center py-2">
+                    <p className="text-sm font-medium text-foreground m-0">
+                      Notes/ 暂无知识笔记
+                    </p>
+                    <p className="text-xs text-muted m-0">
+                      在 Obsidian 或聊天窗口中将已有知识沉淀到 Notes/，可按主题建文件夹分类管理。
+                    </p>
+                  </EmptyState>
+                </Card.Content>
+              </Card>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {data.notesSummary.folders.map((folder) => {
+                  const folderParam = folder.folder || "__root__";
+                  return (
+                    <Link
+                      key={folderParam}
+                      to={`/notes?folder=${encodeURIComponent(folderParam)}`}
+                      className="block rounded-2xl studio-motion hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                    >
+                      <Surface
+                        variant="default"
+                        className={`h-full rounded-2xl shadow-surface p-4 flex flex-col justify-between gap-3 ${
+                          folder.srsDueCount > 0 ? "ring-1 ring-accent/35" : ""
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <Folder
+                              className="size-4 text-muted shrink-0"
+                              aria-hidden="true"
+                            />
+                            <span className="text-sm font-semibold text-foreground truncate min-w-0">
+                              {folder.label}
+                            </span>
+                          </div>
+
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <Chip size="sm" variant="soft" color="default">
+                              <Chip.Label className="font-mono tabular-nums">
+                                {folder.noteCount} 篇
+                              </Chip.Label>
+                            </Chip>
+                            {folder.srsDueCount > 0 ? (
+                              <Chip size="sm" variant="soft" color="accent">
+                                <Chip.Label className="font-mono tabular-nums">
+                                  待复习 {folder.srsDueCount}
+                                </Chip.Label>
+                              </Chip>
+                            ) : folder.srsActiveCount > 0 ? (
+                              <Chip size="sm" variant="soft" color="success">
+                                <Chip.Label className="font-mono tabular-nums">
+                                  遗忘池 {folder.srsActiveCount}
+                                </Chip.Label>
+                              </Chip>
+                            ) : null}
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-between gap-2 text-xs text-muted">
+                          <span className="truncate min-w-0">
+                            {folder.latestNoteTitle}
+                          </span>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <span className="font-mono tabular-nums">
+                              {formatShortDate(folder.latestUpdatedAt)}
+                            </span>
+                            <ArrowRight className="size-3.5" aria-hidden="true" />
+                          </div>
+                        </div>
+                      </Surface>
                     </Link>
                   );
                 })}

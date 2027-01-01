@@ -13,6 +13,12 @@ import type {
   MasteryLevel,
   NodeDerivedState,
   NodeNeighborSummary,
+  NoteContentResponse,
+  NoteFolderSummary,
+  NoteSrsMutationRequest,
+  NoteSrsMutationResponse,
+  NoteSrsStatus,
+  NotesListResponse,
   OverrideRequest,
   ReviewPoolGradeRequest,
   ReviewPoolGradeResponse,
@@ -23,6 +29,7 @@ import type {
   RoadmapGraph,
   RoadmapNode,
   RoadmapStage,
+  VaultNoteItem,
 } from '../shared/types.js';
 
 import {
@@ -53,6 +60,58 @@ export type VaultRootValidationResult =
 interface RawVaultConfig {
   vault_name?: string;
   roadmaps?: Record<string, { path?: string } | string>;
+}
+
+interface RawSrsItem {
+  srs_id?: string;
+  title?: string;
+  priority?: number;
+  prompts?: string[];
+  stability_days?: number;
+  last_reviewed_at?: string;
+  next_review_at?: string;
+  review_count?: number;
+  paused?: boolean;
+}
+
+interface RawSrsStore {
+  items?: Record<string, RawSrsItem>;
+}
+
+const NOTES_DIR_NAME = 'Notes';
+const ROOT_FOLDER_LABEL = '未分类';
+
+function buildNoteFoldersSummary(notes: VaultNoteItem[]): NoteFolderSummary[] {
+  const byFolder = new Map<string, NoteFolderSummary>();
+  for (const note of notes) {
+    const existing = byFolder.get(note.folder);
+    const isActive = note.srsStatus === 'active' || note.srsStatus === 'due';
+    const isDue = note.srsStatus === 'due';
+    if (!existing) {
+      byFolder.set(note.folder, {
+        folder: note.folder,
+        label: note.folder || ROOT_FOLDER_LABEL,
+        noteCount: 1,
+        srsActiveCount: isActive ? 1 : 0,
+        srsDueCount: isDue ? 1 : 0,
+        latestUpdatedAt: note.updatedAt,
+        latestNoteTitle: note.title,
+      });
+    } else {
+      existing.noteCount += 1;
+      if (isActive) existing.srsActiveCount += 1;
+      if (isDue) existing.srsDueCount += 1;
+      if (note.updatedAt > existing.latestUpdatedAt) {
+        existing.latestUpdatedAt = note.updatedAt;
+        existing.latestNoteTitle = note.title;
+      }
+    }
+  }
+  return Array.from(byFolder.values()).sort((a, b) => {
+    if (!a.folder && b.folder) return 1;
+    if (a.folder && !b.folder) return -1;
+    return a.folder.localeCompare(b.folder, 'zh-Hans-CN', { numeric: true });
+  });
 }
 
 interface RawTodayOutput {
@@ -291,6 +350,68 @@ export async function validateVaultRoot(vaultRoot: string): Promise<VaultRootVal
   }
 
   return { ok: true, resolvedPath };
+}
+
+function parseFrontmatterData(markdown: string): {
+  frontmatter: Record<string, unknown>;
+  body: string;
+} {
+  if (!markdown.startsWith('---\n') && !markdown.startsWith('---\r\n')) {
+    return { frontmatter: {}, body: markdown };
+  }
+  const lines = markdown.split(/\r?\n/);
+  for (let i = 1; i < lines.length; i += 1) {
+    if (lines[i].trim() === '---') {
+      const rawFm = lines.slice(1, i).join('\n');
+      const body = lines.slice(i + 1).join('\n').trim();
+      try {
+        const parsed = YAML.parse(rawFm);
+        return {
+          frontmatter: parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : {},
+          body,
+        };
+      } catch {
+        return { frontmatter: {}, body };
+      }
+    }
+  }
+  return { frontmatter: {}, body: markdown };
+}
+
+function extractNoteTitle(filePath: string, frontmatter: Record<string, unknown>, body: string): string {
+  if (typeof frontmatter.title === 'string' && frontmatter.title.trim()) {
+    return frontmatter.title.trim();
+  }
+  for (const line of body.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (trimmed.startsWith('# ')) {
+      return trimmed.slice(2).trim();
+    }
+  }
+  return path.basename(filePath, path.extname(filePath));
+}
+
+function normalizeFrontmatterTags(raw: unknown): string[] {
+  if (!raw) return [];
+  if (typeof raw === 'string') {
+    return raw
+      .split(/[,\s]+/)
+      .map((t) => t.replace(/^#/, '').trim())
+      .filter(Boolean);
+  }
+  if (Array.isArray(raw)) {
+    return raw
+      .map((t) => String(t).replace(/^#/, '').trim())
+      .filter(Boolean);
+  }
+  return [];
+}
+
+function clampPriority(v: unknown): 1 | 2 | 3 {
+  const n = Number(v);
+  if (n === 1) return 1;
+  if (n === 3) return 3;
+  return 2;
 }
 
 function stripFrontmatterAndNav(markdown: string): string {
@@ -971,6 +1092,8 @@ export class VaultService {
       });
     }
 
+    const notesList = await this.listNotes(raw.as_of);
+
     return {
       asOf: raw.as_of,
       vaultName: cfg.vault_name ?? '个人知识库',
@@ -984,6 +1107,293 @@ export class VaultService {
         forecast30d,
       },
       roadmaps,
+      notesSummary: {
+        totalNotes: notesList.totalNotes,
+        srsActiveCount: notesList.srsActiveCount,
+        srsDueCount: notesList.srsDueCount,
+        folders: notesList.folders,
+      },
+    };
+  }
+
+  private async readSrsStore(): Promise<Record<string, RawSrsItem>> {
+    const srsPath = path.join(this.vaultRoot, '.ops', 'srs', 'items.yaml');
+    try {
+      const parsed = YAML.parse(await fs.readFile(srsPath, 'utf-8')) as RawSrsStore | null;
+      return parsed?.items && typeof parsed.items === 'object' ? parsed.items : {};
+    } catch {
+      return {};
+    }
+  }
+
+  private async buildMissingSrsIdIndex(
+    srsItems: Record<string, RawSrsItem>,
+  ): Promise<Map<string, RawSrsItem>> {
+    const index = new Map<string, RawSrsItem>();
+    for (const [rel, item] of Object.entries(srsItems)) {
+      const sid = typeof item.srs_id === 'string' ? item.srs_id.trim() : '';
+      if (!sid) continue;
+      if (!(await fileExists(path.join(this.vaultRoot, rel)))) {
+        index.set(sid, item);
+      }
+    }
+    return index;
+  }
+
+  private buildVaultNoteItem(
+    relPath: string,
+    absPath: string,
+    rawContent: string,
+    mtimeIso: string,
+    srsItems: Record<string, RawSrsItem>,
+    missingSrsById: Map<string, RawSrsItem>,
+    asOfIso: string,
+  ): VaultNoteItem {
+    const { frontmatter, body } = parseFrontmatterData(rawContent);
+    const title = extractNoteTitle(absPath, frontmatter, body);
+    const tags = normalizeFrontmatterTags(frontmatter.tags);
+    const relInsideNotes = relPath.startsWith(`${NOTES_DIR_NAME}/`)
+      ? relPath.slice(NOTES_DIR_NAME.length + 1)
+      : relPath;
+    const dirPart = path.posix.dirname(relInsideNotes);
+    const folder = dirPart === '.' ? '' : dirPart;
+
+    const fmSrsId = typeof frontmatter.srs_id === 'string' ? frontmatter.srs_id.trim() : '';
+    const srs = srsItems[relPath] ?? (fmSrsId ? missingSrsById.get(fmSrsId) : undefined);
+    let srsStatus: NoteSrsStatus = 'none';
+    let retention: number | null = null;
+    if (srs) {
+      if (srs.paused) {
+        srsStatus = 'paused';
+      } else {
+        const isDue = Boolean(srs.next_review_at && srs.next_review_at <= asOfIso);
+        srsStatus = isDue ? 'due' : 'active';
+      }
+      retention = computeRetention(srs.stability_days, srs.last_reviewed_at, asOfIso);
+    }
+
+    return {
+      path: relPath,
+      title,
+      folder,
+      tags,
+      updatedAt: mtimeIso,
+      srsStatus,
+      priority: srs ? clampPriority(srs.priority) : null,
+      retention,
+      stabilityDays: srs?.stability_days ?? null,
+      nextReviewAt: srs?.next_review_at ?? null,
+      reviewCount: Number(srs?.review_count ?? 0),
+      prompts: Array.isArray(srs?.prompts) ? srs.prompts.map(String) : [],
+    };
+  }
+
+  async listNotes(asOf?: string): Promise<NotesListResponse> {
+    const effectiveAsOf = asOf && ISO_DATE_RE.test(asOf.trim()) ? asOf.trim() : localTodayIso();
+    const notesRoot = path.join(this.vaultRoot, NOTES_DIR_NAME);
+    const srsItems = await this.readSrsStore();
+    const missingSrsById = await this.buildMissingSrsIdIndex(srsItems);
+    const notes: VaultNoteItem[] = [];
+
+    if (await dirExists(notesRoot)) {
+      const walk = async (dir: string): Promise<void> => {
+        let entries;
+        try {
+          entries = await fs.readdir(dir, { withFileTypes: true });
+        } catch {
+          return;
+        }
+        for (const entry of entries) {
+          if (entry.name.startsWith('.')) continue;
+          const full = path.join(dir, entry.name);
+          if (entry.isDirectory()) {
+            if (entry.name === 'assets') continue;
+            await walk(full);
+          } else if (entry.isFile() && entry.name.endsWith('.md')) {
+            try {
+              const [raw, st] = await Promise.all([fs.readFile(full, 'utf-8'), fs.stat(full)]);
+              const relPath = toPosixPath(path.relative(this.vaultRoot, full));
+              const item = this.buildVaultNoteItem(
+                relPath,
+                full,
+                raw,
+                st.mtime.toISOString(),
+                srsItems,
+                missingSrsById,
+                effectiveAsOf,
+              );
+              notes.push(item);
+            } catch {
+              // skip unreadable note
+            }
+          }
+        }
+      };
+      await walk(notesRoot);
+    }
+
+    notes.sort((a, b) => {
+      const dueDiff = (b.srsStatus === 'due' ? 1 : 0) - (a.srsStatus === 'due' ? 1 : 0);
+      if (dueDiff !== 0) return dueDiff;
+      return b.updatedAt.localeCompare(a.updatedAt);
+    });
+
+    const srsActiveCount = notes.filter(
+      (n) => n.srsStatus === 'active' || n.srsStatus === 'due',
+    ).length;
+    const srsDueCount = notes.filter((n) => n.srsStatus === 'due').length;
+
+    return {
+      asOf: effectiveAsOf,
+      notesDir: NOTES_DIR_NAME,
+      totalNotes: notes.length,
+      srsActiveCount,
+      srsDueCount,
+      folders: buildNoteFoldersSummary(notes),
+      notes,
+    };
+  }
+
+  private resolveNoteInNotesDir(relPath: string): { absPath: string; relPath: string } {
+    const trimmed = relPath.trim().replace(/^\/+/, '');
+    if (!trimmed || !trimmed.endsWith('.md')) {
+      throw new Error(`Invalid note path: ${relPath}`);
+    }
+    const notesRoot = path.join(this.vaultRoot, NOTES_DIR_NAME);
+    const absPath = assertPathInside(notesRoot, path.resolve(this.vaultRoot, trimmed));
+    return { absPath, relPath: toPosixPath(path.relative(this.vaultRoot, absPath)) };
+  }
+
+  async getNoteContent(relPath: string, asOf?: string): Promise<NoteContentResponse> {
+    const { absPath, relPath: normalizedRel } = this.resolveNoteInNotesDir(relPath);
+    if (!(await fileExists(absPath))) {
+      throw new Error(`Note not found: ${normalizedRel}`);
+    }
+    const effectiveAsOf = asOf && ISO_DATE_RE.test(asOf.trim()) ? asOf.trim() : localTodayIso();
+    const [raw, st, srsItems] = await Promise.all([
+      fs.readFile(absPath, 'utf-8'),
+      fs.stat(absPath),
+      this.readSrsStore(),
+    ]);
+    const missingSrsById = await this.buildMissingSrsIdIndex(srsItems);
+    const note = this.buildVaultNoteItem(
+      normalizedRel,
+      absPath,
+      raw,
+      st.mtime.toISOString(),
+      srsItems,
+      missingSrsById,
+      effectiveAsOf,
+    );
+    return {
+      note,
+      markdown: stripFrontmatterAndNav(raw),
+    };
+  }
+
+  async resolveNoteAsset(assetRelPath: string): Promise<string> {
+    const cleaned = assetRelPath.trim();
+    if (!cleaned || cleaned.includes('\0') || cleaned.startsWith('/')) {
+      throw new Error(`Invalid asset path: ${assetRelPath}`);
+    }
+    const notesRoot = path.join(this.vaultRoot, NOTES_DIR_NAME);
+    const directAbs = assertPathInside(notesRoot, path.resolve(notesRoot, cleaned));
+    const relInsideNotes = toPosixPath(path.relative(notesRoot, directAbs));
+    if (!relInsideNotes || relInsideNotes.split('/').some((seg) => !seg || seg.startsWith('.'))) {
+      throw new Error(`Invalid asset path: ${assetRelPath}`);
+    }
+    if (await fileExists(directAbs)) {
+      return directAbs;
+    }
+
+    // RichMarkdown strips leading `assets/` prefixes, so probe `assets/` along each folder ancestor
+    const parts = relInsideNotes.split('/');
+    for (let i = parts.length - 1; i >= 0; i -= 1) {
+      const candidate = assertPathInside(
+        notesRoot,
+        path.join(notesRoot, ...parts.slice(0, i), 'assets', ...parts.slice(i)),
+      );
+      if (await fileExists(candidate)) {
+        return candidate;
+      }
+    }
+
+    // Obsidian shortest-path attachment lookup strictly inside Notes/
+    if (await dirExists(notesRoot)) {
+      const targetSuffix = `/${relInsideNotes}`;
+      const targetBase = path.posix.basename(relInsideNotes);
+      let baseMatch: string | null = null;
+      const search = async (dir: string): Promise<string | null> => {
+        let entries;
+        try {
+          entries = await fs.readdir(dir, { withFileTypes: true });
+        } catch {
+          return null;
+        }
+        for (const entry of entries) {
+          if (entry.name.startsWith('.')) continue;
+          const full = path.join(dir, entry.name);
+          if (entry.isDirectory()) {
+            const nested = await search(full);
+            if (nested) return nested;
+          } else if (entry.isFile()) {
+            const rel = toPosixPath(path.relative(notesRoot, full));
+            if (`/${rel}`.endsWith(targetSuffix)) {
+              return assertPathInside(notesRoot, full);
+            }
+            if (!baseMatch && entry.name === targetBase) {
+              baseMatch = assertPathInside(notesRoot, full);
+            }
+          }
+        }
+        return null;
+      };
+      const found = (await search(notesRoot)) ?? baseMatch;
+      if (found) return found;
+    }
+
+    return directAbs;
+  }
+
+  async mutateNoteSrs(req: NoteSrsMutationRequest): Promise<NoteSrsMutationResponse> {
+    const { absPath, relPath } = this.resolveNoteInNotesDir(req.path);
+    if (!(await fileExists(absPath))) {
+      throw new Error(`Note not found: ${relPath}`);
+    }
+
+    let args: string[];
+    switch (req.action) {
+      case 'add': {
+        args = ['srs', 'add', relPath];
+        if (req.priority && [1, 2, 3].includes(req.priority)) {
+          args.push('--priority', String(req.priority));
+        }
+        for (const prompt of req.prompts ?? []) {
+          const clean = prompt.trim();
+          if (clean) args.push('--prompt', clean);
+        }
+        break;
+      }
+      case 'pause':
+        args = ['srs', 'pause', relPath];
+        break;
+      case 'resume':
+        args = ['srs', 'resume', relPath];
+        break;
+      case 'remove':
+        args = ['srs', 'remove', relPath];
+        break;
+      default:
+        throw new Error(`Invalid SRS action: ${String(req.action)}`);
+    }
+
+    const res = await this.runVaultctl(args);
+    await this.runVaultctl(['build', '--no-png', '--no-canvas']);
+    const updated = await this.getNoteContent(relPath);
+    return {
+      ok: true,
+      output: res.stdout.trim(),
+      note: updated.note,
     };
   }
 

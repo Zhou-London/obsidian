@@ -3,6 +3,7 @@ import { Toast } from "@heroui/react";
 import { SettingsProvider, ThemeProvider } from "open-board/web";
 import { VaultHomePage } from "./pages/VaultHomePage";
 import { VaultNodeBoardPage } from "./pages/VaultNodeBoardPage";
+import { VaultNotesPage } from "./pages/VaultNotesPage";
 import { VaultReviewPage } from "./pages/VaultReviewPage";
 import { VaultRoadmapPage } from "./pages/VaultRoadmapPage";
 
@@ -15,6 +16,7 @@ export function App() {
           <Routes>
             <Route path="/" element={<VaultHomePage />} />
             <Route path="/roadmap/:slug" element={<VaultRoadmapPage />} />
+            <Route path="/notes" element={<VaultNotesPage />} />
             <Route path="/review" element={<VaultReviewPage />} />
             <Route path="/learn/:slug/:nodeId" element={<VaultNodeBoardPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />

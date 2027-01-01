@@ -46,9 +46,16 @@ export function AgentSelector({
     return installedAgents[0]?.id ?? null;
   }, [value, settings.defaultAgentId, installedAgents]);
 
-  if (installedAgents.length === 0 || !effectiveId) {
+  const selectedAgent = useMemo(
+    () => installedAgents.find((a) => a.id === effectiveId) ?? null,
+    [installedAgents, effectiveId],
+  );
+
+  if (installedAgents.length === 0 || !effectiveId || !selectedAgent) {
     return null;
   }
+
+  const triggerLabel = selectedAgent.name.replace(/\s*\([^)]*\)\s*$/, "").trim() || selectedAgent.name;
 
   const handleSelect = async (nextId: string) => {
     if (!nextId || nextId === effectiveId) return;
@@ -78,12 +85,12 @@ export function AgentSelector({
       onChange={(val) => {
         if (val) void handleSelect(String(val));
       }}
-      className={compact ? "w-32 xs:w-40" : "w-36 xs:w-44"}
+      className={compact ? "w-36" : "w-36 xs:w-40"}
     >
       <Select.Trigger className={compact ? "h-8 min-h-8 text-xs" : undefined}>
         <div className="flex items-center gap-1.5 min-w-0">
           <Bot className="size-3.5 shrink-0 text-muted" aria-hidden="true" />
-          <Select.Value className="truncate" />
+          <Select.Value className="truncate">{() => triggerLabel}</Select.Value>
         </div>
         <Select.Indicator />
       </Select.Trigger>

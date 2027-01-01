@@ -135,8 +135,10 @@ def cmd_build(args: argparse.Namespace) -> int:
     as_of = parse_date(args.date)
     roadmap_note_rels, roadmap_dirs = all_roadmap_note_vault_rels()
 
-    # 1) Reconcile mobile/Obsidian frontmatter opt-in/pause/resume & sync standalone SRS notes
+    # 1) Reconcile mobile/Obsidian frontmatter moves/opt-in/pause/resume & sync standalone SRS notes
     reconciled = apply_opt_in_reconcile(as_of, roadmap_note_rels, roadmap_dirs)
+    if reconciled["moved"]:
+        print(f"Migrated moved SRS note(s) via srs_id: {', '.join(reconciled['moved'])}")
     if reconciled["enrolled"]:
         print(f"Auto-enrolled SRS note(s) from frontmatter: {', '.join(reconciled['enrolled'])}")
     if reconciled["paused"]:
